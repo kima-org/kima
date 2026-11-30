@@ -2842,7 +2842,9 @@ class KimaResults:
             else:
                 pars = self._parameters[self.indices['GPpars']]
 
-            pars = [p.replace('eta', 'η') for p in pars]
+            # unicode eta = η = \u03b7
+            pars = [p.replace("eta", "\u03b7") for p in pars]
+            pars = [p.replace("η", "\u03b7") for p in pars]
 
             if squeeze:
                 print()
