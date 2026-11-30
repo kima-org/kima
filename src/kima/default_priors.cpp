@@ -5,20 +5,20 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
     default_mapping.insert({
         // 
         // general parameters
-        // 
-        {"beta_prior", make_prior<DNest4::Gaussian>(0, 1)},
         // systemic velocity
         {"Cprior", make_prior<DNest4::Uniform>(data.get_RV_min(), data.get_RV_max())},
         // between-instrument offsets
         {"offsets_prior", make_prior<DNest4::Uniform>( -data.get_RV_span(), data.get_RV_span() )},
         // jitter, per instrument
-        {"Jprior", make_prior<DNest4::ModifiedLogUniform>(min(1.0, 0.1*data.get_max_RV_span()), data.get_max_RV_span())},
+        {"Jprior", make_prior<DNest4::ModifiedLogUniform>(data.get_sig_mean(), data.get_max_RV_span())},
         // stellar jitter
         {"stellar_jitter_prior", make_prior<DNest4::Fixed>(0.0)},
         // coefficients of the trend
         {"slope_prior", make_prior<DNest4::Gaussian>( 0.0, pow(10, data.get_trend_magnitude(1)) )},
         {"quadr_prior", make_prior<DNest4::Gaussian>( 0.0, pow(10, data.get_trend_magnitude(2)) )},
         {"cubic_prior", make_prior<DNest4::Gaussian>( 0.0, pow(10, data.get_trend_magnitude(3)) )},
+        // 
+        {"beta_prior", make_prior<DNest4::Gaussian>(0, 1)},
         // degrees of freedom of the Student t likelihood
         {"nu_prior", make_prior<DNest4::LogUniform>(2, 1000)},
         // orbital parameters
@@ -67,9 +67,8 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
             {"quadr_fwhm_prior", make_prior<DNest4::Gaussian>( 0.0, pow(10, data.get_trend_magnitude(2, 0)) )},
             {"cubic_fwhm_prior", make_prior<DNest4::Gaussian>( 0.0, pow(10, data.get_trend_magnitude(3, 0)) )},
             // GP hyperparameters
-            {"eta1_fwhm_prior", make_prior<DNest4::LogUniform>( 0.1, data.get_actind_span(0) )},
-            // another possibility?
-            // {"eta1_fwhm_prior", make_prior<DNest4::HalfGaussian>( data.get_actind_span(0) )},
+            // {"eta1_fwhm_prior", make_prior<DNest4::LogUniform>( 0.1, data.get_actind_span(0) )},
+            {"eta1_fwhm_prior", make_prior<DNest4::HalfGaussian>( data.get_actind_span(0) )}, // another possibility?
             {"eta2_fwhm_prior", make_prior<DNest4::LogUniform>(1, data.get_timespan())},
             {"eta3_fwhm_prior", make_prior<DNest4::Uniform>(10, 40)},
             {"eta4_fwhm_prior", make_prior<DNest4::Uniform>(0.2, 5.0)},
@@ -88,9 +87,8 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
             // jitter for the R'HK, per instrument
             {"Jrhk_prior", make_prior<DNest4::ModifiedLogUniform>(min(1.0, 0.1*data.get_actind_span(2)), data.get_actind_span(2))},
             // GP hyperparameters
-            {"eta1_rhk_prior", make_prior<DNest4::LogUniform>( 0.1, data.get_actind_span(2) )},
-            // another possibility?
-            // {"eta1_rhk_prior", make_prior<DNest4::HalfGaussian>( data.get_actind_span(2) )},
+            // {"eta1_rhk_prior", make_prior<DNest4::LogUniform>( 0.1, data.get_actind_span(2) )},
+            {"eta1_rhk_prior", make_prior<DNest4::HalfGaussian>( data.get_actind_span(2) )}, // another possibility?
             {"eta2_rhk_prior", make_prior<DNest4::LogUniform>(1, data.get_timespan())},
             {"eta3_rhk_prior", make_prior<DNest4::Uniform>(10, 40)},
             {"eta4_rhk_prior", make_prior<DNest4::Uniform>(0.2, 5.0)},
