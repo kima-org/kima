@@ -107,7 +107,9 @@ void RVmodel::setPriors()  // BUG: should be done by only one thread!
         Cprior = defaults.get("Cprior");
 
     if (marginalise_C) {
-        if (typeid(*Cprior) != typeid(Gaussian)) {
+        // as per https://gitlab.cern.ch/gaudi/Gaudi/-/merge_requests/970
+        auto bare_ptr = Cprior.get();
+        if (typeid(*bare_ptr) != typeid(Gaussian)) {
             std::string msg = "Cprior must be Gaussian when marginalising C";
             // msg = msg + typeid(*Cprior).name();
             throw std::runtime_error(msg);
