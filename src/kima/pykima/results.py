@@ -1627,7 +1627,7 @@ class KimaResults:
         return parameter_priors
 
     @classmethod
-    def load(cls, filename: str = None, zipped_folder: bool = True, **kwargs):
+    def load(cls, filename=None, save_memory=False, zipped_folder=True, **kwargs):
         """
         Load a KimaResults object from the current directory, a pickle file, or
         a zip file.
@@ -1635,7 +1635,9 @@ class KimaResults:
         Args:
             filename (str, optional):
                 If given, load the model from this file. Can be a zip or pickle
-                file. Defaults to None.
+                file.
+            save_memory (bool, optional):
+                If True, delete `self.sample` to save memory. Default is False.
             zipped_folder (bool, optional):
                 Whether `filename` is a zipped results folder (instead of a
                 zipped pickle file). Defaults to True.
@@ -1671,7 +1673,7 @@ class KimaResults:
 
                     for want in wants:
                         try:
-                            zf.extract(need, path=dirpath)
+                            zf.extract(want, path=dirpath)
                         except FileNotFoundError:
                             pass
 
@@ -1706,7 +1708,7 @@ class KimaResults:
                             res.information = float(open('information').read())
                             res.ESS = res.posterior_sample.shape[0]
                         else:
-                            from showresults import showresults
+                            from kima.pykima.showresults import showresults
                             res = showresults(verbose=False)
 
                         # from classic import postprocess
@@ -1731,13 +1733,17 @@ class KimaResults:
 
                 res = pickle.load(filename)
 
-        except Exception:
-            # print('Unable to load data from ', filename, ':', e)
+        except Exception as e:
+            print('Unable to load results from ', filename, ':', e)
             raise
 
         res._update()
         res._set_plots()
         res.get_marginals()
+
+        if save_memory and hasattr(res.sample):
+            del res.sample
+
         return res
 
     def _update(self):
