@@ -69,6 +69,26 @@ def test_RVdata(path_to_test_data):
     assert_equal(np.unique(D.obsi), [1, 2])
 
 
+def test_RVdata_stats(path_to_test_data):
+    # one instrument
+    D = kima.RVdata(path_to_test_data('simulated1.txt'))
+    assert_equal(D.N, 40)
+
+    assert_allclose(D.get_t_min(), np.min(D.t))
+    assert_allclose(D.get_t_max(), np.max(D.t))
+    assert_allclose(D.get_timespan(), np.ptp(D.t))
+    assert_allclose(D.get_t_middle(), np.min(D.t) + 0.5 * np.ptp(D.t))
+    assert_allclose(D.get_RV_min(), np.min(D.y))
+    assert_allclose(D.get_RV_max(), np.max(D.y))
+    assert_allclose(D.get_RV_span(), np.ptp(D.y))
+    assert_allclose(D.get_max_RV_span(), np.ptp(D.y))
+    assert_allclose(D.get_RV_mean(), np.mean(D.y))
+    assert_allclose(D.get_RV_var(), np.var(D.y, ddof=1))
+    assert_allclose(D.get_RV_std(), np.std(D.y, ddof=1))
+    assert_allclose(D.get_sig_mean(), np.mean(D.sig))
+    assert_allclose(D.topslope(), np.ptp(D.y) / np.ptp(D.t))
+
+
 def test_RVdata_missing_indicators(path_to_test_data):
     # test the issue described in https://github.com/kima-org/kima/issues/22
 

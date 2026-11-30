@@ -826,7 +826,7 @@ double RVdata::get_RV_mean() const
     return sum / n;
 }
 
-double RVdata::get_RV_var() const
+double RVdata::get_RV_var(int ddof) const
 {
     double mean = get_RV_mean();
 
@@ -837,7 +837,21 @@ double RVdata::get_RV_var() const
 
     size_t n = std::count_if(begin(y), end(y), [](double d) { return !std::isnan(d); });
 
-    return accum / (n - 1);
+    return accum / (n - ddof);
+}
+
+double RVdata::get_sig_mean() const
+{
+    // normal mean
+    // double sum = std::accumulate(begin(y), end(y), 0.0);
+
+    // nan mean
+    double sum = std::accumulate(begin(sig), end(sig), 0.0,
+                                 [](double acc, double other) { return std::isnan(other) ? acc : acc + other; });
+
+    size_t n = std::count_if(begin(sig), end(sig), [](double d) { return !std::isnan(d); });
+
+    return sum / n;
 }
 
 /**
@@ -1665,8 +1679,9 @@ NB_MODULE(Data, m) {
         .def("get_RV_span", &RVdata::get_RV_span, "Get the RV span")
         .def("get_max_RV_span", &RVdata::get_max_RV_span, "Get the maximum RV span of individual instruments")
         .def("get_RV_mean", &RVdata::get_RV_mean, "Get the mean RV")
-        .def("get_RV_var", &RVdata::get_RV_var, "Get the variance of RVs")
-        .def("get_RV_std", &RVdata::get_RV_std, "Get the standard deviation of RVs")
+        .def("get_RV_var", &RVdata::get_RV_var, "Get the variance of RVs (by default, sample variance with ddof=1)")
+        .def("get_RV_std", &RVdata::get_RV_std, "Get the standard deviation of RVs (by default, sample std. dev. with ddof=1)")
+        .def("get_sig_mean", &RVdata::get_sig_mean, "Get the mean RV uncertainty")
         // 
         .def("get_actind_min", &RVdata::get_actind_min, "Get the minimum value of activity indicator i")
         .def("get_actind_max", &RVdata::get_actind_max, "Get the maximum value of activity indicator i")

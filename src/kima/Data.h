@@ -210,9 +210,11 @@ class KIMA_API RVdata {
     /// Get the mean of the RVs
     double get_RV_mean() const;
     /// Get the variance of the RVs
-    double get_RV_var() const;
+    double get_RV_var(int ddof = 1) const;
     /// Get the standard deviation of the RVs
-    double get_RV_std() const { return sqrt(get_RV_var()); }
+    double get_RV_std(int ddof = 1) const { return sqrt(get_RV_var(ddof)); }
+    /// Get the mean of the RV uncertainties
+    double get_sig_mean() const;
 
     /// Get the RV variance, adjusted for multiple instruments
     double get_adjusted_RV_var() const;
