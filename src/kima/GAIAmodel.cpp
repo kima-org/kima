@@ -693,7 +693,7 @@ double GAIAmodel::get_log_likelihood(std::vector<double> parameters)
     }
 
     k++; // n_dimensions
-    size_t n_dimensions = 7;
+    const size_t n_dimensions = 7;
 
     k++; // npmax
     size_t np = (size_t) parameters[k++];
