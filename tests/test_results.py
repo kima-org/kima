@@ -1,9 +1,6 @@
 import os
 
-from common import (
-    cleanup_after_running, path_to_test_data, 
-    simulated1, simulated4
-)
+from common import cleanup_after_running, path_to_test_data, simulated1, simulated4
 import numpy as np
 
 import kima
@@ -126,8 +123,8 @@ def test_methods_GPmodel(cleanup_after_running, simulated1):
 
 
 
-def test_methods_GAIAmodel(path_to_test_data, cleanup_after_running):
-    data = kima.GAIAdata(path_to_test_data("target_5_kima.csv"), skip=1)
+def test_methods_GAIAmodel(cleanup_after_running, simulated4):
+    data = simulated4
     m = kima.GAIAmodel(True, 1, data)
     kima.run(m, steps=1000)
 

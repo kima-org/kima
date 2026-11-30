@@ -23,6 +23,12 @@ def simulated1(path_to_test_data):
     return RVdata(path_to_test_data('simulated1.txt'))
 
 
+@pytest.fixture
+def simulated4(path_to_test_data):
+    from kima import GAIAdata
+    return GAIAdata(path_to_test_data('simulated4.txt'))
+
+
 def create_data(plot=False, include=(1, 2, 4, 6), seed=24):
 
     # calculate time of transit
