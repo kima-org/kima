@@ -1679,8 +1679,10 @@ NB_MODULE(Data, m) {
         .def("get_RV_span", &RVdata::get_RV_span, "Get the RV span")
         .def("get_max_RV_span", &RVdata::get_max_RV_span, "Get the maximum RV span of individual instruments")
         .def("get_RV_mean", &RVdata::get_RV_mean, "Get the mean RV")
-        .def("get_RV_var", &RVdata::get_RV_var, "Get the variance of RVs (by default, sample variance with ddof=1)")
-        .def("get_RV_std", &RVdata::get_RV_std, "Get the standard deviation of RVs (by default, sample std. dev. with ddof=1)")
+        .def("get_RV_var", &RVdata::get_RV_var, "ddof"_a=1,
+             "Get the variance of RVs (by default, sample variance with ddof=1)")
+        .def("get_RV_std", &RVdata::get_RV_std, "ddof"_a=1,
+             "Get the standard deviation of RVs (by default, sample std. dev. with ddof=1)")
         .def("get_sig_mean", &RVdata::get_sig_mean, "Get the mean RV uncertainty")
         // 
         .def("get_actind_min", &RVdata::get_actind_min, "Get the minimum value of activity indicator i")
