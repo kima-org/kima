@@ -1,6 +1,9 @@
 import os
 
-from common import cleanup_after_running, path_to_test_data, simulated1
+from common import (
+    cleanup_after_running, path_to_test_data, 
+    simulated1, simulated4
+)
 import numpy as np
 
 import kima
@@ -64,14 +67,29 @@ def test_methods_RVmodel(cleanup_after_running, simulated1):
     res.stochastic_model(sample)
     res.burst_model(sample)
 
-def test_methods_GPmodel(cleanup_after_running, simulated1):
-    m = kima.GPmodel(True, 0, simulated1)
+
+def test_methods_RVmodel_KOTR(cleanup_after_running, simulated1):
+    m = kima.RVmodel(True, 0, simulated1)
     m.trend = True
     m.degree = 2
+
+    m.set_known_object(1)
+    m.KO_Pprior = [kima.distributions.Gaussian(10, 0.1)]
+    m.KO_Kprior = [kima.distributions.Uniform(0, 100)]
+    m.KO_eprior = [kima.distributions.Uniform(0, 1)]
+    m.KO_phiprior = [kima.distributions.UniformAngle()]
+    m.KO_wprior = [kima.distributions.UniformAngle()]
+
+    m.set_transiting_planet(1)
+    m.TR_Pprior = [kima.distributions.Gaussian(20, 0.1)]
+    m.TR_Kprior = [kima.distributions.Uniform(0, 100)]
+    m.TR_eprior = [kima.distributions.Uniform(0, 1)]
+    m.TR_Tcprior = [kima.distributions.Gaussian(simulated1.t[0], 0.1)]
+    m.TR_wprior = [kima.distributions.UniformAngle()]
+
     kima.run(m, steps=100)
 
     res = kima.load_results(m)
-    print({k:v for k,v in zip(res._parameters, res.parameter_priors)})
     sample = res.posterior_sample[0]
     res.log_prior(sample)
     res.log_likelihood(sample)
@@ -79,6 +97,27 @@ def test_methods_GPmodel(cleanup_after_running, simulated1):
     res.maximum_likelihood_sample()
     res.map_sample()
     res.median_sample()
+    res.eval_model(sample)
+    res.planet_model(sample)
+    res.full_model(sample)
+    res.stochastic_model(sample)
+    res.burst_model(sample)
+
+
+def test_methods_GPmodel(cleanup_after_running, simulated1):
+    m = kima.GPmodel(True, 0, simulated1)
+    m.trend = True
+    m.degree = 2
+    kima.run(m, steps=100)
+
+    res = kima.load_results(m)
+    sample = res.posterior_sample[0]
+    res.log_prior(sample)
+    res.log_likelihood(sample)
+    res.log_posterior(sample)
+    res.maximum_likelihood_sample(printit=os.name != 'nt')
+    res.map_sample(printit=os.name != 'nt')
+    res.median_sample(printit=os.name != 'nt')
     res.eval_model(sample)
     res.planet_model(sample)
     res.full_model(sample)
