@@ -450,6 +450,9 @@ def load_results(model_or_file, data=None, diagnostic=False, verbose=True,
         res (KimaResults):
             An instance of `KimaResults` holding the results of the run
     """
+    if isinstance(model_or_file, pathlib.Path):
+        model_or_file = model_or_file.as_posix()
+
     # load from a pickle or zip file
     if isinstance(model_or_file, str):
         if not os.path.exists(model_or_file):
