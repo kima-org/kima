@@ -3599,7 +3599,7 @@ def astrometry_phase_plot_logic(res, sample, sort_by_decreasing_a=False, sort_by
             f = np.pi/2 - w
             E = 2.0 * np.arctan2(np.sqrt(1.0 - e) * np.sin(f/2.0), np.sqrt(1.0 + e) * np.cos(f/2.0))
             tr[k]['φ'] = φ = E - e * np.sin(E)
-            tr[k]['Tp'] = res.M0_epoch - (P * φ) / (2*np.pi)
+            tr[k]['Tp'] = tr[k]['Tc'] + (P * φ) / (2*np.pi)
             tr[k]['type'] = 'TR'
             tr[k]['index'] = -pj - 1
             pj += 1
