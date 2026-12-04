@@ -1243,7 +1243,7 @@ GAIAdata::GAIAdata() {};
                                _units, M0_epoch, _datafile, _skip);
     }
 
-    void GAIAdata::set_state(const State& s)
+    void GAIAdata::set_state(const GAIAdata::State& s)
     {
         if (std::get<0>(s) != 1)
             throw std::runtime_error("GAIAdata: unsupported pickle version");
