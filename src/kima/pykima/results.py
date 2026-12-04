@@ -450,6 +450,9 @@ def load_results(model_or_file, data=None, diagnostic=False, verbose=True,
     Returns:
         res (KimaResults):
             An instance of `KimaResults` holding the results of the run
+
+    Warning:
+        If `model_or_file` is a pickle file, it will be `load`ed directly.
     """
     if isinstance(model_or_file, pathlib.Path):
         model_or_file = model_or_file.as_posix()
@@ -1649,6 +1652,9 @@ class KimaResults:
 
         Returns:
             res (KimaResults): An object holding the results
+        
+        Warning:
+            If `filename` is a pickle file, it will be `load`ed directly.
         """
         if filename is None:
             from .showresults import showresults
