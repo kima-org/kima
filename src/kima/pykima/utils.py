@@ -736,7 +736,7 @@ def set_gaussian_prior_astrometric_baseline(model, data, sig_mu=0.1, sig_plx=0.1
 
 
 
-def get_prior_from_nss(source_id: int, thiele_innes: bool = True):
+def get_prior_from_nss(source_id: int, thiele_innes: bool = True, nss_object=None):
     """
     Get priors from the Gaia non-single star (NSS) solution for a given source
 
@@ -748,21 +748,29 @@ def get_prior_from_nss(source_id: int, thiele_innes: bool = True):
             the geometric parameters). Because the NSS catalog only provides the
             Thiele-Innes parameters, if this is False we do a conversion to the
             geometric elements with random sampling.
+        nss_object (object):
+            If provided, skip nss query using pagaia. Must have appropriate
+            keys: e.g. 'period', 'period_error', 'a_thiele_innes', etc.
 
     Raises:
-        ImportError: If package `pagaia` is not installed
+        ImportError: If package `pagaia` is not installed and `nss_object` is
+        not provided.
 
     Returns:
         dict: 
-            Dictionary with names and priors for the `GAIAmodel` or `RVGAIAmodel`
+            Dictionary with names and priors for the `GAIAmodel` or
+            `RVGAIAmodel`
     """
-    try:
-        import pagaia.nss
-    except ImportError:
-        raise ImportError('this function requires pagaia; install with `pip install pagaia`')
-
     from kima import distributions
-    nss = getattr(pagaia.nss, f'DR3_{source_id}')
+
+    if nss_object is None:
+        try:
+            import pagaia.nss
+        except ImportError:
+            raise ImportError('this function requires pagaia; install with `pip install pagaia`')
+        nss = getattr(pagaia.nss, f'DR4_{source_id}')
+    else:
+        nss = nss_object
 
     # don't bother with a truncated prior if more than 10 sigma away from 0
     if nss['period'] / nss['period_error'] > 10:  
@@ -784,18 +792,27 @@ def get_prior_from_nss(source_id: int, thiele_innes: bool = True):
             'eprior': eprior, 'Pprior': Pprior,
         }
     else:
-        from scipy.stats import norm
-        from .analysis import thiele_innes_to_campbell
-        N = 10_000
-        A = norm.rvs(nss['a_thiele_innes'], nss['a_thiele_innes_error'], size=N)
-        B = norm.rvs(nss['b_thiele_innes'], nss['b_thiele_innes_error'], size=N)
-        F = norm.rvs(nss['f_thiele_innes'], nss['f_thiele_innes_error'], size=N)
-        G = norm.rvs(nss['g_thiele_innes'], nss['g_thiele_innes_error'], size=N)
-        a, i, ω, Ω = thiele_innes_to_campbell(A, B, F, G)
-        aprior = distributions.Gaussian(a.mean(), a.std())
-        cosiprior = distributions.Gaussian(np.cos(i).mean(), np.cos(i).std())
-        wprior = distributions.Gaussian(ω.mean(), ω.std())
-        Wprior = distributions.Gaussian(Ω.mean(), Ω.std())
+        # from scipy.stats import norm
+        # from .analysis import thiele_innes_to_campbell
+        # N = 10_000
+        # A = norm.rvs(nss['a_thiele_innes'], nss['a_thiele_innes_error'], size=N)
+        # B = norm.rvs(nss['b_thiele_innes'], nss['b_thiele_innes_error'], size=N)
+        # F = norm.rvs(nss['f_thiele_innes'], nss['f_thiele_innes_error'], size=N)
+        # G = norm.rvs(nss['g_thiele_innes'], nss['g_thiele_innes_error'], size=N)
+        # a, i, ω, Ω = thiele_innes_to_campbell(A, B, F, G)
+        # aprior = distributions.Gaussian(a.mean(), a.std())
+        # cosiprior = distributions.Gaussian(np.cos(i).mean(), np.cos(i).std())
+        # wprior = distributions.Gaussian(ω.mean(), ω.std())
+        # Wprior = distributions.Gaussian(Ω.mean(), Ω.std())
+        d2r = np.deg2rad
+        aprior = distributions.Gaussian(nss['semi_major_axis'], nss['semi_major_axis_error'])
+        cosiprior = distributions.Gaussian(
+            np.cos(d2r(nss['inclination'])), 
+            # first-order error propagation:
+            np.sin(d2r(nss['inclination'])) * d2r(nss['inclination_error']) 
+        )
+        wprior = distributions.Gaussian(d2r(nss['arg_periastron']), d2r(nss['arg_periastron_error']))
+        Wprior = distributions.Gaussian(d2r(nss['pos_ascending_node']), d2r(nss['pos_ascending_node_error']))
 
         return {
             'aprior': aprior, 'cosiprior': cosiprior, 
@@ -804,14 +821,18 @@ def get_prior_from_nss(source_id: int, thiele_innes: bool = True):
         }
 
 
-def set_prior_from_nss(model, source_id: int):
+def set_prior_from_nss(model, source_id: int, nss_object=None):
+    """ 
+    Set model priors from the Gaia non-single star (NSS) solution for a given
+    source. See `get_prior_from_nss` for full documentation.
+    """
     from kima import GAIAmodel, RVGAIAmodel
     if not isinstance(model, (GAIAmodel, RVGAIAmodel)):
         raise TypeError('model must be either `GAIAmodel` or `RVGAIAmodel`')
 
     thiele_innes = model.thiele_innes if isinstance(model, GAIAmodel) else False
 
-    priors = get_prior_from_nss(source_id, thiele_innes)
+    priors = get_prior_from_nss(source_id, thiele_innes, nss_object)
     names = list(priors.keys())
     print('setting', ', '.join(names))
     for k, prior in priors.items():
