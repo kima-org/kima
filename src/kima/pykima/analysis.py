@@ -2064,16 +2064,20 @@ def thiele_innes_to_campbell(A, B, F, G, ω_ref=None):
         Ω = np.where(flip, Ω + π, Ω)
     return a[()], i[()], Ω[()], ω[()]  # return scalars for scaler inputs
 
-def campbell_to_thiele_innes(a, i, Ω, ω):
+
+def campbell_to_thiele_innes(a, i, Ω, ω, cosi=None):
     """ Convert Campbell to Thiele-Innes elements
 
     Args:
-        a, i, Ω, ω (float or array): Campbell elements [AU or mas, rad, rad, rad]
+        a, i, Ω, ω (float or array): 
+            Campbell elements [AU or mas, rad, rad, rad].
+            If `cosi` is provided, it is used instead of `i`.
     Returns
         A, B, F, G: Thiele-Innes elements [AU or mas]
     """
     cos, sin = np.cos, np.sin
-    cosi = cos(i)
+    if cosi is None:
+        cosi = cos(i)
     cosω, sinω = cos(ω), sin(ω)
     cosΩ, sinΩ = cos(Ω), sin(Ω)
     A =  a * (cosω * cosΩ - sinω * sinΩ * cosi)
