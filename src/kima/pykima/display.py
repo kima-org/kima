@@ -2998,15 +2998,21 @@ def phase_plot(res, sample, phase_axs=None, xaxis='mean anomaly',
     #     return
 
     if res.model is MODELS.GAIAmodel:
-        astrometry_phase_plot(res, sample, dates=dates, date_sub=date_sub, colormap=colormap,include_jitter=include_jitter)
-        return
+        from .astrometry_plots import astrometry_phase_plot
+        astrometry_phase_plot(res, ref_sample=sample, colormap=colormap, 
+                              include_jitter=include_jitter, **kwargs)
+        return  # nothing else to do
+
     elif res.model is MODELS.RVGAIAmodel:
-        astrometry_phase_plot(res, sample, dates=dates, date_sub=date_sub, colormap=colormap,include_jitter=include_jitter)
+        from .astrometry_plots import astrometry_phase_plot
+        astrometry_phase_plot(res, ref_sample=sample, colormap=colormap, 
+                              include_jitter=include_jitter, **kwargs)
         if res.max_components == 0 and not res.KO and not res.TR:
-            return
+            return  # nothing else to do
+
     elif res.max_components == 0 and not res.KO and not res.TR:
         print('Model has no planets! phase_plot() doing nothing...')
-        return
+        return  # nothing to do
 
     if xaxis not in ('mean anomaly', 'mean longitude'):
         raise ValueError(f'`xaxis` must be "mean anomaly" or "mean longitude", got {xaxis}')
@@ -4292,7 +4298,7 @@ def hist_bary(res, show_prior=False):
     return fig, axs
 
 
-def plot_random_samples(res, ncurves=50, Np=None, samples=None, tt=None, toplike=70, over=0.1, ntt=5000,
+def plot_random_samples(res, ncurves=50, Np=None, samples=None, tt=None, over=0.1, ntt=5000,
                         subtract_offsets=False, clip_curves_to_data=False,
                         show_vsys=False, show_gp=True, isolate_known_object=True, isolate_transiting_planet=True,
                         isolate_apodized_keplerians=True, include_jitters_in_points=False, colormap='plasma',
@@ -4345,13 +4351,18 @@ def plot_random_samples(res, ncurves=50, Np=None, samples=None, tt=None, toplike
         fig (matplotlib.figure.Figure):
             The figure with the plot
     """
-    if res.model is MODELS.GAIAmodel:
-        plot_random_samples_astrometry(res, Np ,ncurves, samples, toplike, isolate_known_object,
-                                    include_jitters_in_points, full_plot, colormap)
-        return
-    elif res.model is MODELS.RVGAIAmodel:
-        plot_random_samples_astrometry(res, Np ,ncurves, samples, toplike, isolate_known_object,
-                                    include_jitters_in_points, full_plot, colormap)
+    if res.model in (MODELS.GAIAmodel, MODELS.RVGAIAmodel):
+        from .astrometry_plots import plot_random_samples_astrometry
+        fig, axs = plot_random_samples_astrometry(
+            res, Np=Np, nsamples=ncurves, samples=samples, 
+            include_jitter=include_jitters_in_points, colormap=colormap,
+            **kwargs
+        )
+        if res.return_figs:
+            return fig, axs
+        if res.model is MODELS.GAIAmodel: # nothing else to do
+            return
+
 
     SB2 = res.model is MODELS.BINARIESmodel and res.double_lined
 
@@ -5682,7 +5693,7 @@ def report(res, hexbin=False, diagnostic=False, show_prior=False,
     from .utils import distribution_support
 
     if res.model in (MODELS.GAIAmodel, ):
-        return report_gaia_model(res, **kwargs)
+        return report_gaia(res, **kwargs)
 
     short_instruments = [
         i.replace('ESPRESSO', 'E').replace('HARPS', 'H').replace('CORALIE', 'C')
@@ -5880,44 +5891,134 @@ def report(res, hexbin=False, diagnostic=False, show_prior=False,
 
     return fig, axs
 
-def report_gaia_model(res, truth=None, **kwargs):
-    from .analysis import astrometry
 
-    layout = [
-        ["a", "a", "a", "a", "b", "b"],
-        ["p", "p", "p", "p", "t", "t"],
-        ["p", "p", "p", "p", "j", "j"],
-        ["c", "c", "c", "c", "o","o"],
-        ["dadd", "dadd", "mua", "mud", "plx", "plx"],
+def report_gaia(res, show_prior=False, violins=False, layout='constrained',
+                save=None):
+    from .astrometry_plots import (
+        plot_random_samples_astrometry, astrometry_phase_plot
+    )
+
+    mosaic = [
+        ["info", "info", "info", "orbit", "orbit", "orbit"],
+        ["p",    "p",    "p",    "orbit", "orbit", "orbit"],
+        ["pa",   "pa",   "pa",   "pe",    "pe",    "pe"],
+        ["da", "da", 'mua', 'mua', "plx", "plx"],
+        ["dd", "dd", 'mud', 'mud', "jit", "jit"],
     ]
 
-    fig, axs = plt.subplot_mosaic(layout,
-        # 'aaab\npppt\nccco\nddde', 
-        figsize=(8.3, 11.7), constrained_layout=True)
+    fig, axs = plt.subplot_mosaic(mosaic, figsize=(8.3, 11.7), 
+                                  height_ratios=[1, 1, 1.2, 0.8, 0.8],
+                                  layout=layout,
+                                  )
+
+    axs['info'].axis('off')
+    text = f'{res.star}\n\n'
+    text += f'{res.model.name}\n'
+    text += f'N: {res.data.N}\n'
+    text += f'logZ: {res.evidence:.2f}\n'
+    text += f'ESS: {res.ESS}\n'
+    text += f'fix: {res.fix}, $N_{{p, max}}: {res.npmax}$\n'
+    text += f'Thiele-Innes: {res.thiele_innes}\n'
+    if res.KO:
+        text += 'KO: True\n'
+    if res.TR:
+        text += 'TR: True\n'
+    if res.trend:
+        text += f'trend: True, degree: {res.trend_degree}\n'
+    if res.studentt:
+        text += 'student-t: True\n'
+    axs['info'].text(0, 0, text, va='bottom')
 
 
-    if 'title' in kwargs:
-        axs['a'].set_title(kwargs['title'], loc='left')
+    res.plot_posterior_periods(ax=axs['p'], title=False)
+    axs['p'].set(ylabel='posterior')
 
-    t = np.array(res.data.t)
-    # tt = np.linspace(t.min(), t.max(), 1000)
-    wobs = np.array(res.data.w)
-    psi = np.array(res.data.psi)
-    pf = np.array(res.data.pf)
+    _, _, cm = plot_random_samples_astrometry(res, Np=1, axs=[axs['orbit']],
+                                              colorbar=False, return_colorbar=True)
+    axs['orbit'].set(title='')
+    cbax = axs['orbit'].inset_axes([0.7, 0.07, 0.25, 0.04])
+    fig.colorbar(cm, cax=cbax, orientation='horizontal')
+    cbax.set(xlabel='MJD', xticks=[])
 
-    sample = res.posterior_sample[0].copy()
-    da, dd, mua, mud, plx = sample[res.indices['astrometric_solution']]
-    P, phi, e, a0, w, cosi, W = sample[res.indices['planets']]
-    Tper = res.M0_epoch - P * phi / 2 / np.pi
+    # period vs semi-major axis and vs eccentricity
+    res.plot3(ax1=axs['pa'], ax2=axs['pe'], show_prior=show_prior)
+    axs['pa'].sharex(axs['pe'])
+    axs['pa'].set(title='', xlabel='Period [days]', yscale='log')
+    axs['pe'].set(title='', xlabel='Period [days]')
+    plims = distribution_support(res.priors['Pprior'])
+    axs['pa'].set_xlim(*plims)
+    klims = list(distribution_support(res.priors['aprior']))
+    klims[0] = max(1e-3, klims[0])
+    axs['pa'].set_ylim(*klims)
 
-    wmodel = astrometry.wss(da, dd, mua, mud, plx, t, psi, pf, res.M0_epoch)
-    wmodel_orb = wmodel + astrometry.wk_orb(P, Tper, e, cosi, W, w, a0, t, psi)
-    wws = wobs - wmodel_orb
-    # ra, dec = astrometry.ra_dec_orb(P, Tper, e, cosi, W, w, a0, t)
-    # ra2, dec2 = astrometry.ra_dec_orb(P, Tper, e, cosi, W, w, a0, tt)
+    # baseline solution
+    if violins:
+        kw = dict(orientation='horizontal', showextrema=False)
+        func = 'violinplot'
+    else:
+        kw = dict(orientation='horizontal', showfliers=False)
+        func = 'boxplot'
 
+    da_estimate = percentile68_ranges_latex(res.posteriors.da)
+    getattr(axs['da'], func)(res.posteriors.da, **kw)
+    axs['da'].text(0.05, 0.95, da_estimate, va='top', transform=axs['da'].transAxes)
+    # 
+    dd_estimate = percentile68_ranges_latex(res.posteriors.dd)
+    getattr(axs['dd'], func)(res.posteriors.dd, **kw)
+    axs['dd'].text(0.05, 0.95, dd_estimate, va='top', transform=axs['dd'].transAxes)
+    # 
+    mua_estimate = percentile68_ranges_latex(res.posteriors.mua)
+    getattr(axs['mua'], func)(res.posteriors.mua, **kw)
+    axs['mua'].text(0.05, 0.95, mua_estimate, va='top', transform=axs['mua'].transAxes)
+    # 
+    mud_estimate = percentile68_ranges_latex(res.posteriors.mud)
+    getattr(axs['mud'], func)(res.posteriors.mud, **kw)
+    axs['mud'].text(0.05, 0.95, mud_estimate, va='top', transform=axs['mud'].transAxes)
+    # 
+    plx_estimate = percentile68_ranges_latex(res.posteriors.plx)
+    getattr(axs['plx'], func)(res.posteriors.plx, **kw)
+    axs['plx'].text(0.05, 0.95, plx_estimate, va='top', transform=axs['plx'].transAxes)
+    # 
+    jit_estimate = percentile68_ranges_latex(res.posteriors.jitter)
+    getattr(axs['jit'], func)(res.posteriors.jitter, **kw)
+    axs['jit'].text(0.05, 0.95, jit_estimate, va='top', transform=axs['jit'].transAxes)
 
-    axs['a'].errorbar(res.data.t, wws, res.data.wsig, fmt='o', ms=2)
+    if show_prior:
+        if func == 'violinplot':
+            kw['facecolor'] = 'gray'
+        getattr(axs['da'], func)(distribution_rvs(res.priors['da_prior'], res.ESS), **kw, positions=[0])
+        getattr(axs['dd'], func)(distribution_rvs(res.priors['dd_prior'], res.ESS), **kw, positions=[0])
+        getattr(axs['mua'], func)(distribution_rvs(res.priors['mua_prior'], res.ESS), **kw, positions=[0])
+        getattr(axs['mud'], func)(distribution_rvs(res.priors['mud_prior'], res.ESS), **kw, positions=[0])
+        getattr(axs['plx'], func)(distribution_rvs(res.priors['parallax_prior'], res.ESS), **kw, positions=[0])
+        getattr(axs['jit'], func)(distribution_rvs(res.priors['Jprior'], res.ESS), **kw, positions=[0])
+
+    if show_prior:
+        axs['da'].set(yticks=[0, 1], yticklabels=['prior', r'$\Delta \alpha$'+'\n[mas]'])
+        axs['dd'].set(yticks=[0, 1], yticklabels=['prior', r'$\Delta \delta$'+'\n[mas]'])
+        axs['mua'].set(yticks=[0, 1], yticklabels=['prior', r'$\mu \alpha$'+'\n[mas/yr]'])
+        axs['mud'].set(yticks=[0, 1], yticklabels=['prior', r'$\mu \delta$'+'\n[mas/yr]'])
+        axs['plx'].set(yticks=[0, 1], yticklabels=['prior', r'$\pi$'+'\n'+'[mas]'])
+        axs['jit'].set(yticks=[0, 1], yticklabels=['prior', 'jitter'+'\n'+'[mas]'])
+    else:
+        axs['da'].set(yticks=[1], yticklabels=[r'$\Delta \alpha$'+'\n[mas]'])
+        axs['dd'].set(yticks=[1], yticklabels=[r'$\Delta \delta$'+'\n[mas]'])
+        axs['mua'].set(yticks=[1], yticklabels=[r'$\mu \alpha$'+'\n[mas/yr]'])
+        axs['mud'].set(yticks=[1], yticklabels=[r'$\mu \delta$'+'\n[mas/yr]'])
+        axs['plx'].set(yticks=[1], yticklabels=[r'$\pi$'+'\n'+'[mas]'])
+        axs['jit'].set(yticks=[1], yticklabels=['jitter'+'\n'+'[mas]'])
+
+    axs['jit'].set_xlim(0, None)
+
+    if save is not None:
+        if save.endswith('.pdf') or save.endswith('.png'):
+            pass
+        else:
+            save = save + 'pdf'
+        fig.savefig(save)
+
+    return fig, axs
+
 
     if res.fix:
         axs['b'].axis('off')
