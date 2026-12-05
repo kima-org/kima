@@ -4353,14 +4353,19 @@ def plot_random_samples(res, ncurves=50, Np=None, samples=None, tt=None, over=0.
     """
     if res.model in (MODELS.GAIAmodel, MODELS.RVGAIAmodel):
         from .astrometry_plots import plot_random_samples_astrometry
+        from .utils import get_function_args
+        args = get_function_args(plot_random_samples_astrometry)
         fig, axs = plot_random_samples_astrometry(
             res, Np=Np, nsamples=ncurves, samples=samples, 
             include_jitter=include_jitters_in_points, colormap=colormap,
             **kwargs
         )
-        if res.return_figs:
-            return fig, axs
+        for arg in args:
+            kwargs.pop(arg, None)
+
         if res.model is MODELS.GAIAmodel: # nothing else to do
+            if res.return_figs:
+                return fig, axs
             return
 
 

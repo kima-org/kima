@@ -1386,6 +1386,10 @@ def read_big_file(filename, names=None):
 
     return data
 
+def get_function_args(func):
+    import inspect
+    return list(inspect.signature(func).parameters.keys())
+
 
 
 def kima_to_george_GP(η1, η2, η3, η4, η5=None, η6=None, η7=None, build_kernel=True):

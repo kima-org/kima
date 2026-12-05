@@ -30,7 +30,7 @@ from matplotlib.colors import Normalize
 from matplotlib.lines import Line2D
 
 from ..kepler import keplerian_gaia
-from .utils import get_parallax_factors
+from .utils import get_parallax_factors, percentile68_ranges_latex
 from .analysis import campbell_to_thiele_innes
 
 # times are in days; (proper) motions in mas/yr, mas/yr^2, mas/yr^3
@@ -281,16 +281,30 @@ def _title(key, ref, res):
     return f'photocentre orbit {k + 1}' + ('' if kind == 'planet' else f' ({kind})')
 
 
-def _orbit_text(q):
-    """q: (3, 4) array with the 16/50/84 percentiles of [P, e, a0, i]."""
+def _summary_lines(x):
+    """x: (n_samples, 4) posterior samples of [P, e, a0, i] for one orbit."""
     def line(name, j, unit):
-        lo, med, hi = q[:, j]
-        return rf'{name} = {med:.4g}$^{{+{hi - med:.2g}}}_{{-{med - lo:.2g}}}$ {unit}'
-    return '\n'.join([line('P', 0, 'd'), line('e', 1, ''),
-                      line('$a_0$', 2, 'mas'), line('i', 3, '°')])
+        est = percentile68_ranges_latex(x[:, j], common_exponent=False)
+        return f'{name} = {est} {unit}'
+    return [line('P', 0, 'd'), line('e', 1, ''), line('$a_0$', 2, 'mas'), line('i', 3, '°')]
 
 
-def _sky_panel(ax, key, ref, views, res, d, opt, orbit_summary=None):
+def _reference_lines(orbit):
+    P, e, a0, inc = orbit.summary()
+    return [f'P = {P:.4g} d', f'e = {e:.3g}', f'$a_0$ = {a0:.3g} mas', f'i = {inc:.4g}°']
+
+
+def _text_legend(ax, title, lines, loc):
+    """A legend that only holds text lines (no handles)."""
+    leg = ax.legend(
+        handles=[Line2D([], [], ls='')] * len(lines), 
+        labels=lines, title=title, loc=loc, handlelength=0, handletextpad=0, 
+        alignment='left', fontsize=8, title_fontsize=8, framealpha=0.85)
+    ax.add_artist(leg)  # keep it when other legends are created on this axes
+
+
+def _sky_panel(ax, key, ref, views, res, d, opt, orbit_summary=None,
+               show_samples_legend=True, show_ref_sample_legend=True):
     # Posterior samples: each curve with the data as reduced by that same sample
     for v in views:
         curve = track(v.fit, res, d, key, opt.full_orbit)
@@ -325,12 +339,10 @@ def _sky_panel(ax, key, ref, views, res, d, opt, orbit_summary=None):
         xp, yp = ref.fit.orbits[k].sky(ref.fit.orbits[k].t_peri)
         ax.plot([0, xp[0]], [0, yp[0]], ':', color='0.4', zorder=2)  # to periastron
         xs.append(np.array([0.0, xp[0]])), ys.append(np.array([0.0, yp[0]]))
-        if orbit_summary is not None:
-            ax.text(
-                0.03, 0.97, _orbit_text(orbit_summary[:, k, :]), 
-                transform=ax.transAxes, va='top', fontsize=8, 
-                bbox={'boxstyle': 'round', 'fc': 'w', 'ec': '0.8', 'alpha': 0.85}
-            )
+        if orbit_summary is not None and show_samples_legend:
+            _text_legend(ax, 'posterior samples', _summary_lines(orbit_summary[:, k, :]), 'upper left')
+        if show_ref_sample_legend:
+            _text_legend(ax, opt.ref_title, _reference_lines(ref.fit.orbits[k]), 'upper right')
 
     # limits from the reference only, so one crazy posterior sample doesn't
     # destroy the plot (a square box with equal ranges in x and y gives equal
@@ -374,8 +386,10 @@ def _residual_panel(ax, ref, d, opt, time_label):
 
 def plot_astrometry(res, Np=None, nsamples=30, *, summary=False, samples=None,
                     ref_sample=None, full_orbit=False, show_sample_data=True,
-                    include_jitter=False, colormap='plasma', colorbar=True,
-                    return_colorbar=False, seed=None, axs=None):
+                    include_jitter=False, show_samples_legend=True, 
+                    show_ref_sample_legend=True, seed=None, axs=None,
+                    colormap='plasma', colorbar=True, return_colorbar=False,
+                    ):
     """Plot a Gaia astrometric fit.
 
     Parameters
@@ -465,7 +479,11 @@ def plot_astrometry(res, Np=None, nsamples=30, *, summary=False, samples=None,
         fig, resax = axs[0].figure, None
 
     jitter = float(np.ravel(ref_sample[res.indices['jitter']])[0]) if include_jitter else 0.0
+
+    ref_label = 'max-likelihood sample' if ref_is_default else 'reference sample'
+
     opt = SimpleNamespace(
+        ref_title=ref_label,
         cmap=colormap, norm=Normalize(d.t.min(), d.t.max()), sig=np.hypot(d.sig, jitter),
         full_orbit=full_orbit, ghost=show_sample_data,
         alpha=float(np.clip(4 / max(len(views), 1), 0.06, 0.5)))
@@ -474,14 +492,15 @@ def plot_astrometry(res, Np=None, nsamples=30, *, summary=False, samples=None,
     orbit_summary = None
     if n_orbits:
         few = pool if len(pool) <= 2000 else pool[rng.choice(len(pool), 2000, replace=False)]
-        orbit_summary = np.percentile(
-            [[o.summary() for o in get_orbits(res, s)] for s in few], [16, 50, 84], axis=0)
+        orbit_summary = np.array([[o.summary() for o in get_orbits(res, smp)] for smp in few])
+        # shape (n_samples, n_orbits, 4): P, e, a0, i
 
     for ax, key in zip(axs, keys):
         if key == 'scan':
             _scan_panel(ax, ref, views, d, opt)
         else:
-            _sky_panel(ax, key, ref, views, res, d, opt, orbit_summary)
+            _sky_panel(ax, key, ref, views, res, d, opt, orbit_summary,
+                       show_samples_legend, show_ref_sample_legend)
         ax.set_title(_title(key, ref, res), fontsize=10)
     if resax is not None:
         _residual_panel(resax, ref, d, opt, time_label)
