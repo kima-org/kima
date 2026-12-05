@@ -471,7 +471,7 @@ def percentile68_ranges(a, min=None, max=None):
 
 
 def percentile68_ranges_latex(a, min=None, max=None, collapse=True,
-                              include_dollar=True):
+                              common_exponent=True, include_dollar=True):
     r"""
     Return a LaTeX-formatted string of the 68% range of values in `a`, clipped
     between `a` and `b`, in the form
@@ -485,14 +485,21 @@ def percentile68_ranges_latex(a, min=None, max=None, collapse=True,
             Whether to include dollar signs in the output, so it's a valid LaTeX
             math mode string
     """
+    import urepr
     median, plus, minus = percentile68_ranges(a, min, max)
     dollar = '$' if include_dollar else ''
+    kw = {'common_exponent': common_exponent}
+    # kw = {}
+
+    if plus == 0 or minus == 0:
+        return dollar + f'{median:.0f}' + dollar
+
     if collapse:
-        high = urepr.uformat(median, plus, 'L').split(r'\pm')[1]
-        low = urepr.uformat(median, minus, 'L').split(r'\pm')[1]
+        high = urepr.uformat(median, plus, 'L', **kw).split(r'\pm')[1]
+        low = urepr.uformat(median, minus, 'L', **kw).split(r'\pm')[1]
         if high == low:
-            return dollar + urepr.uformat(median, plus, 'L') + dollar
-    return dollar + urepr.uformatul(median, plus, minus, 'L') + dollar
+            return dollar + urepr.uformat(median, plus, 'L', **kw) + dollar
+    return dollar + urepr.uformatul(median, plus, minus, 'L', **kw) + dollar
 
 
 def percentile_ranges(a, percentile=68, min=None, max=None):
@@ -521,9 +528,35 @@ def percentile_ranges(a, percentile=68, min=None, max=None):
     return (median, up - median, median - lp)
 
 
-def percentile_ranges_latex(a, percentile, min=None, max=None):
+def percentile_ranges_latex(a, percentile, min=None, max=None, collapse=True,
+                            common_exponent=True, include_dollar=True):
+    r"""
+    Return a LaTeX-formatted string of the `percentile`% range of values in `a`,
+    clipped between `a` and `b`, in the form
+
+    $ median ^{+ plus} _{- minus} $
+    
+    Args:
+        collapse (bool, optional):
+            If True and plus=minus, return $ median \pm plus $
+        include_dollar (bool, optional):
+            Whether to include dollar signs in the output, so it's a valid LaTeX
+            math mode string
+    """
+    import urepr
     median, plus, minus = percentile_ranges(a, percentile, min, max)
-    return '$' + urepr.core.uformatul(median, plus, minus, 'L') + '$'
+    dollar = '$' if include_dollar else ''
+    kw = {'common_exponent': common_exponent}
+
+    if plus == 0 or minus == 0:
+        return dollar + f'{median:.0f}' + dollar
+
+    if collapse:
+        high = urepr.uformat(median, plus, 'L', **kw).split(r'\pm')[1]
+        low = urepr.uformat(median, minus, 'L', **kw).split(r'\pm')[1]
+        if high == low:
+            return dollar + urepr.uformat(median, plus, 'L', **kw) + dollar
+    return dollar + urepr.uformatul(median, plus, minus, 'L', **kw) + dollar
 
 
 def clipped_mean(arr, min, max):
@@ -560,6 +593,32 @@ def distribution_rvs(dist, size=1):
 def distribution_support(dist):
     """ Return the support of a distribution """
     return dist.ppf(0.0), dist.ppf(1.0)
+
+
+def distribution_latex(dist, fmt='.3f', add_dollar=True):
+    from kima import distributions
+    S = ''
+    if isinstance(dist, distributions.Uniform):
+        S = f'\\mathcal{{U}}({dist.lower:{fmt}}, {dist.upper:{fmt}})'
+    if isinstance(dist, distributions.UniformAngle):
+        S = '\\mathcal{{U}}(0, 2\\pi)'
+    if isinstance(dist, distributions.Gaussian):
+        S = f'\\mathcal{{G}}({dist.loc:{fmt}}, {dist.scale:{fmt}})'
+    if isinstance(dist, distributions.LogUniform):
+        S = f'\\mathcal{{LU}}({dist.lower:{fmt}}, {dist.upper:{fmt}})'
+    if isinstance(dist, distributions.Kumaraswamy):
+        S = f'\\mathcal{{K}}({dist.a:{fmt}}, {dist.b:{fmt}})'
+    if isinstance(dist, distributions.Fixed):
+        S = f'\\mathcal{{F}}({dist.val:{fmt}})'
+    if isinstance(dist, distributions.HalfGaussian):
+        S = f'\\mathcal{{HG}}({dist.scale:{fmt}})'
+
+    S = re.sub(r'\.[0]+', '', S)  # remove trailing zeros after decimal point
+
+    if add_dollar:
+        S = f'${S}$'
+
+    return S
 
 
 def find_constrained_invgamma(low, upp, low_tail=0.01, upp_tail=0.01):
