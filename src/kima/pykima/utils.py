@@ -680,7 +680,7 @@ def get_gaussian_priors_individual_offsets(data, use_ptp=True, use_std=False, us
             raise ValueError('either `use_ptp` or `use_std` should be True')
     return [Gaussian(loc, scale) for loc, scale in loc_scale[::-1]]
 
-def get_gaussian_prior_astrometric_baseline(data, sig_mu=0.1, sig_plx=0.1):
+def get_gaussian_prior_astrometric_baseline(data, sig_d=0.5, sig_mu=0.1, sig_plx=0.1):
     """
     Get informative Gaussian priors for the five parameters of the astrometric
     baseline model (positions, proper motions, parallax) using the data.
@@ -688,6 +688,8 @@ def get_gaussian_prior_astrometric_baseline(data, sig_mu=0.1, sig_plx=0.1):
     Args:
         data (kima.GAIAdata): 
             The Gaia dataset 
+        sig_d (float, optional):
+            The standard deviation of the RA and DEC offset priros, in mas.
         sig_mu (float, optional):
             The standard deviation of the proper motion priors, in mas/yr.
         sig_plx (float, optional):
@@ -710,8 +712,8 @@ def get_gaussian_prior_astrometric_baseline(data, sig_mu=0.1, sig_plx=0.1):
     X = np.c_[np.sin(data.psi), np.cos(data.psi), t * np.sin(data.psi), t * np.cos(data.psi), data.pf]
     da, dd, mua, mud, plx = np.linalg.lstsq(X, data.w)[0]
 
-    da_prior = Gaussian(0, 1)
-    dd_prior = Gaussian(0, 1)
+    da_prior = Gaussian(da, sig_d)
+    dd_prior = Gaussian(dd, sig_d)
     mua_prior = Gaussian(mua, sig_mu)
     mud_prior = Gaussian(mud, sig_mu)
     parallax_prior = Gaussian(plx, sig_plx)
