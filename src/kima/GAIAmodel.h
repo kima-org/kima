@@ -2,6 +2,8 @@
 
 #include <vector>
 #include <memory>
+#include <typeinfo>
+#include <Eigen/Dense>
 #include "DNest4.h"
 #include "Data.h"
 #include "ConditionalPrior.h"
@@ -46,12 +48,18 @@ class KIMA_API GAIAmodel
         /// RA and DEC of target (in degrees)
         double RA = 0.0;
         double DEC = 0.0;
-        
+
+        /// Whether to analytically marginalise the linear baseline parameters
+        /// (da, dd, mua, mud, parallax, and accela/acceld/jerka/jerkd if used)
+        /// under Gaussian priors
+        bool marginalise_baseline {false};
+
     private:
 
         DNest4::RJObject<GAIAConditionalPrior> planets =
             DNest4::RJObject<GAIAConditionalPrior>(7, npmax, fix, GAIAConditionalPrior());
             
+        using distribution = std::shared_ptr<DNest4::ContinuousDistribution>;
 
         double da; 
         double dd;
@@ -100,7 +108,12 @@ class KIMA_API GAIAmodel
         void remove_known_object();
         void add_transiting_planet();
         void remove_transiting_planet();
-        
+
+        // priors of the linear baseline parameters, in design-matrix column order
+        std::vector<distribution> baseline_priors() const;
+        // row i of the design matrix of the linear baseline parameters
+        void baseline_design_row(size_t i, double* x) const;
+        double marginalised_log_likelihood_Gaussian() const;
 
         unsigned int staleness;
 
@@ -121,7 +134,7 @@ class KIMA_API GAIAmodel
         void initialize_from_data(GAIAdata& data);
 
         // priors for parameters *not* belonging to the planets
-        using distribution = std::shared_ptr<DNest4::ContinuousDistribution>;
+
         // Prior for the extra white noise (jitter).
         distribution Jprior;
         /// prior for student-t degree of freedom

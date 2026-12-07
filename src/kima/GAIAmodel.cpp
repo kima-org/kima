@@ -30,6 +30,44 @@ void GAIAmodel::initialize_from_data(GAIAdata& data)
     #endif
 }
 
+std::vector<GAIAmodel::distribution> GAIAmodel::baseline_priors() const
+{
+    std::vector<distribution> p = {da_prior, dd_prior, mua_prior, mud_prior, plx_prior};
+    if (acceleration) {
+        p.push_back(accela_prior);
+        p.push_back(acceld_prior);
+        if (jerk) {
+            p.push_back(jerka_prior);
+            p.push_back(jerkd_prior);
+        }
+    }
+    return p;
+}
+
+void GAIAmodel::baseline_design_row(size_t i, double* x) const
+{
+    const double dt = data.t[i] - data.M0_epoch;
+    double s, c;
+    sincos(data.psi[i], &s, &c);
+
+    size_t k = 0;
+    x[k++] = s;                                // da
+    x[k++] = c;                                // dd
+    x[k++] = daytoyear * dt * s;               // mua
+    x[k++] = daytoyear * dt * c;               // mud
+    x[k++] = data.pf[i];                       // parallax
+    if (acceleration) {
+        const double a = daytoyear2 * dt * dt / 2.0;
+        x[k++] = a * s;                        // accela
+        x[k++] = a * c;                        // acceld
+        if (jerk) {
+            const double j = daytoyear3 * dt * dt * dt / 6.0;
+            x[k++] = j * s;                    // jerka
+            x[k++] = j * c;                    // jerkd
+        }
+    }
+}
+
 void GAIAmodel::set_baseline_model(size_t n)
 {
     n_baseline_params = n;
@@ -146,8 +184,15 @@ void GAIAmodel::setPriors()  // BUG: should be done by only one thread!
         mua_prior = make_prior<Gaussian>(0.0, pow(10, 2));
     if (!mud_prior)
         mud_prior = make_prior<Gaussian>(0.0, pow(10, 2));
-    if (!plx_prior)
-        plx_prior = make_prior<LogUniform>(1., 100.);
+
+    if (!plx_prior) {
+        if (marginalise_baseline)
+            plx_prior = make_prior<Gaussian>(0.0, 100.0);   // must be Gaussian to marginalise
+            // TODO: this is a bad prior
+        else
+            plx_prior = make_prior<LogUniform>(1., 100.);
+    }
+
     if (acceleration)
     {
         if (!accela_prior)
@@ -160,6 +205,19 @@ void GAIAmodel::setPriors()  // BUG: should be done by only one thread!
                 jerka_prior = make_prior<Gaussian>(0.0, 10);
             if (!jerkd_prior)
                 jerkd_prior = make_prior<Gaussian>(0.0, 10);
+        }
+    }
+
+    if (marginalise_baseline)
+    {
+        if (studentt)
+            throw std::runtime_error("marginalise_baseline is only implemented for a Gaussian likelihood");
+
+        for (auto& pr : baseline_priors())
+        {
+            auto bare_ptr = pr.get();
+            if (typeid(*bare_ptr) != typeid(Gaussian))
+                throw std::runtime_error("Priors for da, dd, mua, mud, parallax (and accel./jerk) must be Gaussian when marginalising the baseline");
         }
     }
 
@@ -215,18 +273,24 @@ void GAIAmodel::from_prior(RNG& rng)
         }
     }
 
-    da = da_prior->generate(rng);
-    dd = dd_prior->generate(rng);
-    mua = mua_prior->generate(rng);
-    mud = mud_prior->generate(rng);
-    plx = plx_prior->generate(rng);
+    if (marginalise_baseline) {
+        da = dd = mua = mud = plx = 0.0;
+        accela = acceld = jerka = jerkd = 0.0;
+    }
+    else {
+        da = da_prior->generate(rng);
+        dd = dd_prior->generate(rng);
+        mua = mua_prior->generate(rng);
+        mud = mud_prior->generate(rng);
+        plx = plx_prior->generate(rng);
 
-    if (acceleration){
-        accela = accela_prior->generate(rng);
-        acceld = acceld_prior->generate(rng);
-        if (jerk){
-            jerka = jerka_prior->generate(rng);
-            jerkd = jerkd_prior->generate(rng);
+        if (acceleration){
+            accela = accela_prior->generate(rng);
+            acceld = acceld_prior->generate(rng);
+            if (jerk){
+                jerka = jerka_prior->generate(rng);
+                jerkd = jerkd_prior->generate(rng);
+            }
         }
     }
 
@@ -360,15 +424,18 @@ void GAIAmodel::calculate_mu_bkg()
 
     mu_bkg.assign(mu_bkg.size(), 0.0);
 
-    for (size_t i = 0; i < mu_bkg.size(); i++)
+    if (!marginalise_baseline)
     {
-        mu_bkg[i] += (da + mua * daytoyear * (data.t[i]-data.M0_epoch)) * sin(data.psi[i]) + (dd + mud * daytoyear * (data.t[i]-data.M0_epoch)) * cos(data.psi[i]) + plx*data.pf[i];
-        if (acceleration)
+        for (size_t i = 0; i < mu_bkg.size(); i++)
         {
-            mu_bkg[i] += (accela * daytoyear2 * pow((data.t[i]-data.M0_epoch),2) / 2) * sin(data.psi[i]) + (acceld * daytoyear2 * pow((data.t[i]-data.M0_epoch),2) / 2) * cos(data.psi[i]);
-            if (jerk)
+            mu_bkg[i] += (da + mua * daytoyear * (data.t[i]-data.M0_epoch)) * sin(data.psi[i]) + (dd + mud * daytoyear * (data.t[i]-data.M0_epoch)) * cos(data.psi[i]) + plx*data.pf[i];
+            if (acceleration)
             {
-                mu_bkg[i] += (jerka * daytoyear3 * pow((data.t[i]-data.M0_epoch),3) / 6) * sin(data.psi[i]) + (jerkd * daytoyear3 * pow((data.t[i]-data.M0_epoch),3) / 6) * cos(data.psi[i]);
+                mu_bkg[i] += (accela * daytoyear2 * pow((data.t[i]-data.M0_epoch),2) / 2) * sin(data.psi[i]) + (acceld * daytoyear2 * pow((data.t[i]-data.M0_epoch),2) / 2) * cos(data.psi[i]);
+                if (jerk)
+                {
+                    mu_bkg[i] += (jerka * daytoyear3 * pow((data.t[i]-data.M0_epoch),3) / 6) * sin(data.psi[i]) + (jerkd * daytoyear3 * pow((data.t[i]-data.M0_epoch),3) / 6) * cos(data.psi[i]);
+                }
             }
         }
     }
@@ -492,13 +559,16 @@ double GAIAmodel::perturb(RNG& rng)
         prob_add +=0.2;
     }
 
+    const bool has_baseline_params = !marginalise_baseline || scan_dep_signal;
+
+
     if(rng.rand() <= 0.5 && npmax > 0) // perturb planet parameters
     {
         logH += planets.perturb(rng);
         planets.consolidate_diff();
         calculate_mu();
     }
-    else if(rng.rand() <= 0.2 + prob_add) // perturb jitter(s) + known_object
+    else if(rng.rand() <= 0.2 + prob_add || !has_baseline_params) // jitter(s) + KO
     {
 
         logH += Jprior->perturb(jitter, rng);
@@ -545,21 +615,24 @@ double GAIAmodel::perturb(RNG& rng)
     }
     else //perturb baseline solution
     {
-        // propose new parameters
-        logH += da_prior->perturb(da, rng);
-        logH += dd_prior->perturb(dd, rng);
-        logH += mua_prior->perturb(mua, rng);
-        logH += mud_prior->perturb(mud, rng);
-        logH += plx_prior->perturb(plx, rng);
-
-        if (acceleration)
+        if (!marginalise_baseline)
         {
-            logH += accela_prior->perturb(accela, rng);
-            logH += acceld_prior->perturb(acceld, rng);
-            if (jerk)
+            // propose new parameters
+            logH += da_prior->perturb(da, rng);
+            logH += dd_prior->perturb(dd, rng);
+            logH += mua_prior->perturb(mua, rng);
+            logH += mud_prior->perturb(mud, rng);
+            logH += plx_prior->perturb(plx, rng);
+
+            if (acceleration)
             {
-                logH += jerka_prior->perturb(jerka, rng);
-                logH += jerkd_prior->perturb(jerkd, rng);
+                logH += accela_prior->perturb(accela, rng);
+                logH += acceld_prior->perturb(acceld, rng);
+                if (jerk)
+                {
+                    logH += jerka_prior->perturb(jerka, rng);
+                    logH += jerkd_prior->perturb(jerkd, rng);
+                }
             }
         }
 
@@ -585,6 +658,62 @@ double GAIAmodel::perturb(RNG& rng)
     return logH;
 }
 
+double GAIAmodel::marginalised_log_likelihood_Gaussian() const
+{
+    const size_t N = data.N();
+    const auto& w = data.get_w();
+    const auto& wsig = data.get_wsig();
+
+    const auto priors = baseline_priors();
+    const size_t p = priors.size();
+
+    // prior means and inverse variances
+    Eigen::VectorXd m(p), lam_inv(p);
+    double logdetLambda = 0.0;
+    for (size_t k = 0; k < p; k++)
+    {
+        auto [mean, sigma, _1, _2] = priors[k]->getpars();
+        m(k) = mean;
+        lam_inv(k) = 1.0 / (sigma * sigma);
+        logdetLambda += 2.0 * std::log(sigma);
+    }
+
+    Eigen::MatrixXd XtDX = Eigen::MatrixXd::Zero(p, p);
+    Eigen::VectorXd XtDr = Eigen::VectorXd::Zero(p);
+    Eigen::VectorXd x(p);
+    double chi0 = 0.0, logdetD = 0.0;
+    const double jit2 = jitter * jitter;
+
+    for (size_t i = 0; i < N; i++)
+    {
+        const double var = wsig[i] * wsig[i] + jit2;
+        const double invvar = 1.0 / var;
+
+        baseline_design_row(i, x.data());
+
+        // residual after planets/KOs/scan-dependent signal and the prior mean
+        const double r0 = w[i] - mu[i] - mu_bkg[i] - x.dot(m);
+
+        XtDX.selfadjointView<Eigen::Lower>().rankUpdate(x, invvar);
+        XtDr += (invvar * r0) * x;
+        chi0 += r0 * r0 * invvar;
+        logdetD += std::log(var);
+    }
+
+    Eigen::MatrixXd A = XtDX.selfadjointView<Eigen::Lower>();
+    A.diagonal() += lam_inv;
+
+    Eigen::LLT<Eigen::MatrixXd> llt(A);
+    if (llt.info() != Eigen::Success)
+        return -std::numeric_limits<double>::infinity();
+
+    const double logdetA = 2.0 * llt.matrixLLT().diagonal().array().log().sum();
+    const double qAinvq = XtDr.dot(llt.solve(XtDr));
+
+    return -0.5 * (N * std::log(2.0 * M_PI) + logdetD + logdetLambda
+                   + logdetA + chi0 - qAinvq);
+}
+
 /**
  * Calculate the log-likelihood for the current values of the parameters.
  *
@@ -603,7 +732,10 @@ double GAIAmodel::log_likelihood() const
     auto begin = std::chrono::high_resolution_clock::now();  // start timing
     #endif
 
-    if (studentt){
+    if (marginalise_baseline) {
+        logL = marginalised_log_likelihood_Gaussian();
+    }
+    else if (studentt) {
         // The following code calculates the log likelihood
         // in the case of a t-Student model
         double var;
@@ -614,10 +746,9 @@ double GAIAmodel::log_likelihood() const
 
             logL += c_nu - 0.5*log(var) - 0.5*(nu + 1.)*log(1. + pow(w[i] - mu[i] - mu_bkg[i], 2)/var/nu);
         }
-
     }
 
-    else{
+    else {
         // The following code calculates the log likelihood
         // in the case of a Gaussian likelihood
         double var;
@@ -629,14 +760,14 @@ double GAIAmodel::log_likelihood() const
         }
     }
 
-    #if TIMING
+#if TIMING
     auto end = std::chrono::high_resolution_clock::now();
     cout << "Likelihood took " << std::chrono::duration_cast<std::chrono::nanoseconds>(end-begin).count()*1E-6 << " ms" << std::endl;
     #endif
 
     if(std::isnan(logL) || std::isinf(logL))
     {
-        logL = std::numeric_limits<double>::infinity();
+        logL = -std::numeric_limits<double>::infinity();
     }
     return logL;
 }
@@ -901,6 +1032,7 @@ void GAIAmodel::save_setup() {
     fout << "n_known_object: " << n_known_object << endl;
     fout << "transiting_planet: " << transiting_planet << endl;
     fout << "n_transiting_planet: " << n_transiting_planet << endl;
+    fout << "marginalise_baseline: " << marginalise_baseline << endl;
 
     fout << "studentt: " << studentt << endl;
     fout << endl;
@@ -1049,6 +1181,7 @@ class GAIAmodel_publicist : public GAIAmodel
         using GAIAmodel::star_mass;
         using GAIAmodel::RA;
         using GAIAmodel::DEC;
+        using GAIAmodel::marginalise_baseline;
 //         using GAIAmodel::enforce_stability;
 //         using GAIAmodel::known_object;
 //         using GAIAmodel::n_known_object;
@@ -1087,6 +1220,9 @@ NB_MODULE(GAIAmodel, m) {
                 "Right Ascension of the target star (degrees)")
         .def_rw("DEC", &GAIAmodel_publicist::DEC,
                 "Declination of the target star (degrees)")
+
+        .def_rw("marginalise_baseline", &GAIAmodel_publicist::marginalise_baseline,
+                "Analytically marginalise the linear baseline parameters (da, dd, mua, mud, parallax, accel., jerk) under Gaussian priors")
 
         .def("set_scan_dep_signal", &GAIAmodel::set_scan_dep_signal,
              "set whether the model includes a model for potential scan-angle dependent signals")
