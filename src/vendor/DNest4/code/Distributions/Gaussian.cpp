@@ -33,7 +33,7 @@ double Gaussian::cdf_inverse(double x) const
 
 double Gaussian::log_pdf(double x) const
 {
-	double r = (x - center)/width;
+    double r = (x - center)/width;
     return -0.5*r*r - log(width) - _norm_pdf_logC;
 }
 
@@ -64,7 +64,7 @@ double HalfGaussian::cdf_inverse(double x) const
 
 double HalfGaussian::log_pdf(double x) const
 {
-	double r = x / width;
+    double r = x / width;
     return _halfnorm_pdf_logC - log(width) - 0.5*r*r;
 }
 
@@ -112,7 +112,7 @@ double TruncatedGaussian::log_pdf(double x) const
 {
     if( (x < lower) || (x > upper) )
         return -std::numeric_limits<double>::infinity();
-	double r = (x - center)/width;
+    double r = (x - center)/width;
     return -0.5*r*r - log(width) - _norm_pdf_logC - log(Z);
 }
 
