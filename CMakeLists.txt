@@ -260,7 +260,7 @@ target_compile_features(transits PRIVATE cxx_std_17)
 
 # compilation settings for each module
 foreach(targ distributions default_priors Data ConditionalPrior 
-        RVmodel OutlierRVmodel TRANSITmodel BINARIESmodel GAIAmodel RVGAIAmodel ETVmodel
+        RVmodel OutlierRVmodel TRANSITmodel BINARIESmodel RVGAIAmodel ETVmodel
         ApodizedRVmodel RVHGPMmodel)
   target_compile_features(${targ} PRIVATE cxx_std_17)
   target_include_directories(${targ} PRIVATE ${INCLUDES})
@@ -269,7 +269,7 @@ endforeach()
 
 
 # compilation settings for each module that requires Eigen
-foreach(targ GPmodel RVFWHMmodel RVFWHMRHKmodel SPLEAFmodel)
+foreach(targ GPmodel RVFWHMmodel RVFWHMRHKmodel SPLEAFmodel GAIAmodel)
   target_compile_features(${targ} PRIVATE cxx_std_17)
   target_include_directories(${targ} PRIVATE ${INCLUDES_SPLEAF})
   target_link_libraries(${targ} PRIVATE dnest4)
