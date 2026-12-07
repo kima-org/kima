@@ -2,7 +2,6 @@
 #include <iostream>
 #include <fstream>
 #include <functional>
-#include <thread>
 #include <algorithm>
 #include <iomanip>
 #include "Utils.h"
@@ -129,6 +128,9 @@ void Sampler<ModelType>::run(unsigned int thin, bool show_progress_bar)
 #else
 	for(size_t i=0; i<threads.size(); ++i) run_thread(i);
 #endif
+
+	save_levels();  // final, up-to-date log_X values and visit counts
+	close_output_streams();
 
 	// Save the sampler state to a file.
 	std::fstream fout("sampler_state.txt", std::ios::out);
@@ -379,6 +381,26 @@ bool Sampler<ModelType>::enough_levels(const std::vector<Level>& ls) const
 }
 
 template<class ModelType>
+void Sampler<ModelType>::open_output_streams()
+{
+	if(!sample_stream.is_open())
+		sample_stream.open(options.sample_file, std::ios::out|std::ios::app);
+	if(!sample_info_stream.is_open())
+	{
+		sample_info_stream.open(options.sample_info_file, std::ios::out|std::ios::app);
+		sample_info_stream << std::setprecision(12);
+	}
+}
+
+template<class ModelType>
+void Sampler<ModelType>::close_output_streams()
+{
+	// close() flushes
+	sample_stream.close();       
+	sample_info_stream.close();
+}
+
+template<class ModelType>
 void Sampler<ModelType>::do_bookkeeping()
 {
 	bool created_level = false;
@@ -437,8 +459,8 @@ void Sampler<ModelType>::do_bookkeeping()
 	{
 		save_particle();
 
-		// If a level was not created, save anyway because of the time
-		if(!created_level)
+		// checkpoint levels.txt occasionally, not on every save
+		if(!created_level && count_saves % 100 == 0)
 			save_levels();
 
 	}
@@ -491,25 +513,22 @@ void Sampler<ModelType>::save_levels() const
 	if(!save_to_disk)
 		return;
 
-	// Output file
-	std::fstream fout;
-	fout.open(options.levels_file, std::ios::out);
-	fout<<"# log_X, log_likelihood, tiebreaker, accepts, tries, exceeds, visits";
-	fout<<std::endl;
-    fout<<std::setprecision(12);
-
-
+	std::ostringstream ss;
+	ss << "# log_X, log_likelihood, tiebreaker, accepts, tries, exceeds, visits\n";
+	ss << std::setprecision(12);
 	for(const Level& level: levels)
 	{
-		fout<<level.get_log_X()<<' ';
-		fout<<level.get_log_likelihood().get_value()<<' ';
-		fout<<level.get_log_likelihood().get_tiebreaker()<<' ';
-		fout<<level.get_accepts()<<' ';
-		fout<<level.get_tries()<<' ';
-		fout<<level.get_exceeds()<<' ';
-		fout<<level.get_visits()<<std::endl;
+		ss << level.get_log_X() << ' '
+		   << level.get_log_likelihood().get_value() << ' '
+		   << level.get_log_likelihood().get_tiebreaker() << ' '
+		   << level.get_accepts() << ' '
+		   << level.get_tries() << ' '
+		   << level.get_exceeds() << ' '
+		   << level.get_visits() << '\n';
 	}
-	fout.close();
+
+	std::ofstream fout(options.levels_file, std::ios::out|std::ios::trunc);
+	fout << ss.str();
 }
 
 template<class ModelType>
@@ -529,23 +548,27 @@ void Sampler<ModelType>::save_particle()
 			std::cout<<"# Saving particle to disk. N = "<<count_saves<<"."<<std::endl;
 	}
 
-	// Output file
-	std::fstream fout;
+	open_output_streams();
 
 	int which = rngs[0].rand_int(particles.size());
-	fout.open(options.sample_file, std::ios::out|std::ios::app);
-	particles[which].print(fout);
-	fout<<std::endl;
-	fout.close();
 
-	fout.open(options.sample_info_file, std::ios::out|std::ios::app);
-	fout<<std::setprecision(12);
+	const auto flags = sample_stream.flags();
+	const auto prec  = sample_stream.precision();
+	particles[which].print(sample_stream);
+	sample_stream << '\n';
+	sample_stream.flags(flags);
+	sample_stream.precision(prec);
 
-	fout<<level_assignments[which]<<' ';
-	fout<<log_likelihoods[which].get_value()<<' ';
-	fout<<log_likelihoods[which].get_tiebreaker()<<' ';
-	fout<<which<<std::endl;
-	fout.close();
+	sample_info_stream << level_assignments[which] << ' '
+	                   << log_likelihoods[which].get_value() << ' '
+	                   << log_likelihoods[which].get_tiebreaker() << ' '
+	                   << which << '\n';
+
+	if(count_saves % flush_interval == 0)
+	{
+		sample_stream.flush();
+		sample_info_stream.flush();
+	}
 }
 
 template<class ModelType>
