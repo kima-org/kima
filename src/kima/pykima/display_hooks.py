@@ -59,7 +59,11 @@ def plot_GAIAdata(data, **kwargs):
         time_offset = True
         t -= 24e5
 
-    fig, ax = plt.subplots(1, 1, constrained_layout=True)
+    ax = kwargs.pop('ax', None)
+    if ax is None:
+        fig, ax = plt.subplots(1, 1, constrained_layout=True)
+    else:
+        fig = ax.figure
 
     kw = dict(fmt='o', ms=3)
     kw.update(**kwargs)
@@ -116,3 +120,33 @@ def plot_HGPMdata(data, pm_ra_bary=None, pm_dec_bary=None,
     if show_legend:
         axs[0].legend(ncols=2, bbox_to_anchor=(0, 1.11), loc='upper left')
     return fig, axs
+
+
+def plot_TRANSITdata(data, **kwargs):
+    """ Simple plot of photometric data. **kwargs are passed to plt.errorbar() """
+    import matplotlib.pyplot as plt
+    t = array(data.t)
+    y = array(data.y)
+    e = array(data.sig)
+
+    time_offset = False
+    if t[0] > 24e5:
+        time_offset = True
+        t -= 24e5
+
+    ax = kwargs.pop('ax', None)
+    if ax is None:
+        fig, ax = plt.subplots(1, 1, constrained_layout=True)
+    else:
+        fig = ax.figure
+
+    kw = dict(fmt='o', ms=3)
+    kw.update(**kwargs)
+
+    ax.errorbar(t, y, e,  **kw)
+
+    if time_offset:
+        ax.set(xlabel='BJD - 2400000 [days]', ylabel='flux')
+    else:
+        ax.set(xlabel='Time [days]', ylabel='flux')
+    return fig, ax

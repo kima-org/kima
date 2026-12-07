@@ -393,91 +393,97 @@ class KIMA_API PHOTdata {
 
 };
 
-class KIMA_API GAIAdata {
+
+class KIMA_API ASTROMETRYdata {
 
   friend class GAIAmodel;
   friend class RVGAIAmodel;
 
-  private:
+  protected:
     vector<double> t, w, wsig, psi, pf;
-
 
   public:
     string _datafile;
     string _units;
     int _skip;
 
-    GAIAdata();
-    GAIAdata(const string& filename, const string& units="mas", int skip=0, 
-             int max_rows=0, const string& delimiter=" \t,")
-    {
-      load(filename, units, skip, max_rows, delimiter);
-    }
-
-    friend ostream& operator<<(ostream& os, const GAIAdata& d);
-
-    // to read data from one file, one instrument
-    void load(const string filename, const string units, int skip=0, int max_rows=0,
-              const string delimiter=" \t,");
-
-
-    /// docs for M0_epoch
+    /// reference epoch for the mean anomaly (set by the derived classes)
     double M0_epoch;
 
-
-    /// State used for pickling (self-contained, no file access needed)
     using State = std::tuple<
-        int,                       // 0 version
-        std::vector<double>,       // 1 t
-        std::vector<double>,       // 2 w
-        std::vector<double>,       // 3 wsig
-        std::vector<double>,       // 4 psi
-        std::vector<double>,       // 5 pf
-        std::string,               // 6 units
-        double,                    // 7 M0_epoch
-        std::string,               // 8 datafile (provenance only)
-        int                        // 9 skip     (provenance only)
-    >;
+        int, std::vector<double>, std::vector<double>, std::vector<double>,
+        std::vector<double>, std::vector<double>,
+        std::string, double, std::string, int>;
+
+    ASTROMETRYdata() {};
+    virtual ~ASTROMETRYdata() = default;
+
+    void load(const string filename, const string units, int skip=0,
+              int max_rows=0, const string delimiter=" \t,");
 
     State get_state() const;
     void set_state(const State& s);
 
-
-    // /// Check if the data was read correctly and all vectors are the right size
-    // bool check_data(bool check_for_indicator_errors = true) const;
-
-    /// Get the total number of Gaia points
     int N() const { return static_cast<int>(t.size()); }
-
-    /// Get the array of times
     const vector<double>& get_t() const { return t; }
-    /// Get the array of RVs
     const vector<double>& get_w() const { return w; }
-    /// Get the array of errors
-    const vector<double>& get_psi() const { return psi; }
-    /// Get the array of secondary RVs
     const vector<double>& get_wsig() const { return wsig; }
-    /// Get the array of secondary errors
+    const vector<double>& get_psi() const { return psi; }
     const vector<double>& get_pf() const { return pf; }
 
-    /// Get the mininum (starting) time
     double get_t_min() const { return *min_element(t.begin(), t.end()); }
-    /// Get the maximum (ending) time
     double get_t_max() const { return *max_element(t.begin(), t.end()); }
-    /// Get the timespan
     double get_timespan() const { return get_t_max() - get_t_min(); }
-    double get_t_span() const { return get_t_max() - get_t_min(); }
-    /// Get the middle time
+    double get_t_span() const { return get_timespan(); }
     double get_t_middle() const { return get_t_min() + 0.5 * get_timespan(); }
-
-
-  //  private:
-  //   // Singleton
-  //   static RVData instance;
-
-  //  public:
-  //   static RVData& get_instance() { return instance; }
 };
+
+class KIMA_API GAIAdata : public ASTROMETRYdata {
+  public:
+    // Gaia reference epoch
+    static constexpr double default_M0_epoch = 57936.875;
+
+    GAIAdata() { M0_epoch = default_M0_epoch; }
+    // read data from file
+    GAIAdata(const string& filename, const string& units="mas", int skip=0,
+             int max_rows=0, const string& delimiter=" \t,")
+    {
+      load(filename, units, skip, max_rows, delimiter);
+      M0_epoch = default_M0_epoch;
+    }
+    // read data from arrays
+    GAIAdata(const vector<double> _t, const vector<double> _w, const vector<double> _wsig,
+             const vector<double> _psi, const vector<double> _pf, const string& units="mas")
+    {
+      t = _t; w = _w; wsig = _wsig; psi = _psi; pf = _pf;
+      _units = units;
+    }
+
+    friend ostream& operator<<(ostream& os, const GAIAdata& d);
+};
+
+class KIMA_API HIPPARCOSdata : public ASTROMETRYdata {
+  public:
+    // Hipparcos reference epoch J1991.25 (MJD) -- double check against your time convention
+    static constexpr double default_M0_epoch = 48348.5625;
+
+    HIPPARCOSdata() { M0_epoch = default_M0_epoch; }
+    HIPPARCOSdata(const string& filename, const string& units="mas", int skip=0,
+                  int max_rows=0, const string& delimiter=" \t,")
+    {
+      load(filename, units, skip, max_rows, delimiter);
+      M0_epoch = default_M0_epoch;
+    }
+    // read data from arrays
+    HIPPARCOSdata(const vector<double> _t, const vector<double> _w, const vector<double> _wsig,
+                  const vector<double> _psi, const vector<double> _pf, const string& units="mas")
+    {
+      t = _t; w = _w; wsig = _wsig; psi = _psi; pf = _pf;
+      _units = units;
+    }
+    friend ostream& operator<<(ostream& os, const HIPPARCOSdata& d);
+};
+
 
 
 // hold data from the Hipparcos-Gaia catalog of accelerations (Brandt 2021)

@@ -1174,33 +1174,33 @@ ostream& operator<<(ostream& os, const PHOTdata& d)
 }
 
 /*****************************************************************************/
+// ASTROMETRYdata
 
-GAIAdata::GAIAdata() {};
     /**
-      * @brief Load Gaia epoch astrometry data from a file.
-      *
-      * Read a tab/space separated file with columns
-      * ```
-      *   time  position  error  scan-angle  parallax-factor-along-scan
-      *   ...   ...   ...    ...    ...
-      * ```
-      *
-      * @param filename   the name of the file
-      * @param units      units of the positions and errors, must be "mas"
-      * @param skip       number of lines to skip in the beginning of the file (default = 0)
-      */
+     * @brief Load Gaia epoch astrometry data from a file.
+     *
+     * Read a tab/space separated file with columns
+     * ```
+     *   time  position  error  scan-angle  parallax-factor-along-scan
+     *   ...   ...   ...    ...    ...
+     * ```
+     *
+     * @param filename   the name of the file
+     * @param units      units of the positions and errors, must be "mas"
+     * @param skip       number of lines to skip in the beginning of the file (default = 0)
+     */
 
-    void GAIAdata::load(const string filename, const string units, int skip, int max_rows,
+    void ASTROMETRYdata::load(const string filename, const string units, int skip, int max_rows,
                         const string delimiter)
     {
         if (filename.empty()) {
-            std::string msg = "kima: GAIAdata: no filename provided";
+            std::string msg = "kima: ASTROMETRYdata: no filename provided";
             throw std::invalid_argument(msg);
             // exit(1);
         }
 
         if (filename.size() == 1) {
-            std::string msg = "kima: GAIAdata: filename with one character is probably an error";
+            std::string msg = "kima: ASTROMETRYdata: filename with one character is probably an error";
             throw std::runtime_error(msg);
         }
 
@@ -1211,7 +1211,7 @@ GAIAdata::GAIAdata() {};
                         .delimiters(delimiter)();
 
         if (data.size() < 5) {
-            std::string msg = "kima: GAIAdata: file (" + filename + ") contains less than 5 columns! (is skip correct?)";
+            std::string msg = "kima: ASTROMETRYdata: file (" + filename + ") contains less than 5 columns! (is skip correct?)";
             throw std::runtime_error(msg);
         }
         
@@ -1226,27 +1226,24 @@ GAIAdata::GAIAdata() {};
         psi = data[3];
         pf = data[4];
 
-
-        // epoch for the mean anomaly, by default the gaia reference time
-        M0_epoch = 57936.875;
-
         // How many points did we read?
         if (VERBOSE)
             printf("# Loaded %zu data points from file %s\n", t.size(),
                 filename.c_str());
 
     }
-                    
-    GAIAdata::State GAIAdata::get_state() const
+
+
+    ASTROMETRYdata::State ASTROMETRYdata::get_state() const
     {
         return std::make_tuple(1, t, w, wsig, psi, pf,
-                               _units, M0_epoch, _datafile, _skip);
+                                _units, M0_epoch, _datafile, _skip);
     }
 
-    void GAIAdata::set_state(const GAIAdata::State& s)
+    void ASTROMETRYdata::set_state(const ASTROMETRYdata::State& s)
     {
         if (std::get<0>(s) != 1)
-            throw std::runtime_error("GAIAdata: unsupported pickle version");
+            throw std::runtime_error("ASTROMETRYdata: unsupported pickle version");
 
         t    = std::get<1>(s);
         w    = std::get<2>(s);
@@ -1257,7 +1254,7 @@ GAIAdata::GAIAdata() {};
         // all vectors must have the same length
         const size_t n = t.size();
         if (w.size() != n || wsig.size() != n || psi.size() != n || pf.size() != n)
-            throw std::runtime_error("GAIAdata: corrupted pickle state (inconsistent array sizes)");
+            throw std::runtime_error("ASTROMETRYdata: corrupted pickle state (inconsistent array sizes)");
 
         _units    = std::get<6>(s);
         M0_epoch  = std::get<7>(s);
@@ -1603,6 +1600,34 @@ Args:
         Delimiter between columns
 )D";
 
+
+template <typename T>
+void bind_astrometry(nb::module_& m, const char* name, const char* doc, const char* load_doc)
+{
+    nb::class_<T>(m, name, doc)
+        .def(nb::init<const string&, const string&, int, int, const string&>(),
+             "filename"_a, "units"_a="mas", "skip"_a=0, "max_rows"_a=0,
+             "delimiter"_a=" \t,", load_doc)
+        .def(nb::init<const vector<double>, const vector<double>, const vector<double>,
+                      const vector<double>, const vector<double>, const string&>())
+
+        .def_ro("datafile", &T::_datafile, "The file name")
+        .def_prop_ro("t",    [](T &d) { return d.get_t(); },    "The times of observations")
+        .def_prop_ro("w",    [](T &d) { return d.get_w(); },    "The observed centroid positions")
+        .def_prop_ro("wsig", [](T &d) { return d.get_wsig(); }, "The observed centroid position uncertainties")
+        .def_prop_ro("psi",  [](T &d) { return d.get_psi(); },  "The scan angles")
+        .def_prop_ro("pf",   [](T &d) { return d.get_pf(); },   "The parallax factors")
+        .def_prop_ro("N",    [](T &d) { return d.N(); },        "Total number of observations")
+        .def_rw("M0_epoch", &T::M0_epoch, "reference epoch for the mean anomaly")
+        .def_ro("units", &T::_units, "Units of the data and uncertainties")
+        .def("__getstate__", [](const T &d) { return d.get_state(); })
+        .def("__setstate__", [](T &d, const ASTROMETRYdata::State &s) {
+            new (&d) T();
+            d.set_state(s);
+        });
+}
+
+
 NB_MODULE(Data, m) {
     // 
     nb::class_<loadtxt<double>>(m, "loadtxt")
@@ -1725,33 +1750,8 @@ NB_MODULE(Data, m) {
 
     // 
 
-    nb::class_<GAIAdata>(m, "GAIAdata", "Load and store Gaia astrometric data")
-        // constructor
-        .def(nb::init<const string&, const string&, int, int, const string&>(),
-             "filename"_a, "units"_a="mas", "skip"_a=0, "max_rows"_a=0, "delimiter"_a=" \t,",
-             GAIAdata_DOC)
-        // properties
-        .def_ro("datafile", &GAIAdata::_datafile, "The file name")
-        //
-        .def_prop_ro("t", [](GAIAdata &d) { return d.get_t(); }, "The times of observations")
-        .def_prop_ro("w", [](GAIAdata &d) { return d.get_w(); }, "The observed centroid positions")
-        .def_prop_ro("wsig", [](GAIAdata &d) { return d.get_wsig(); }, "The observed centroid position uncertainties")
-        .def_prop_ro("psi", [](GAIAdata &d) { return d.get_psi(); }, "The Gaia scan angles")
-        .def_prop_ro("pf", [](GAIAdata &d) { return d.get_pf(); }, "The parallax factors")
-        .def_prop_ro("N", [](GAIAdata &d) { return d.N(); }, "Total number of observations")
-        //
-        .def_rw("M0_epoch", &GAIAdata::M0_epoch, "reference epoch for the mean anomaly")
-        //.def("load", &GAIAdata::load, "filename"_a, "units"_a, "skip"_a, "max_rows"_a, "delimiter"_a)
-        .def_ro("units", &GAIAdata::_units, "Units of the Gaia data and uncertainties")
-
-        // to un/pickle GAIAdata
-        .def("__getstate__", [](const GAIAdata &d) { return d.get_state(); })
-        .def("__setstate__", [](GAIAdata &d, const GAIAdata::State &s) {
-            new (&d) GAIAdata(); // empty object
-            d.set_state(s);
-        });
-
-    // 
+    bind_astrometry<GAIAdata>(m, "GAIAdata", "Load and store Gaia astrometric data", GAIAdata_DOC);
+    bind_astrometry<HIPPARCOSdata>(m, "HIPPARCOSdata", "Load and store Hipparcos astrometric data", GAIAdata_DOC);
 
     nb::class_<HGPMdata>(m, "HGPMdata", "Load and store Hipparcos-Gaia proper motion data")
         // constructor

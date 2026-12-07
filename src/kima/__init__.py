@@ -2,7 +2,7 @@
 # ruff: noqa
 
 __all__ = [
-    'RVdata', 'PHOTdata', 'GAIAdata', 'ETVData', 'HGPMdata',
+    'RVdata', 'PHOTdata', 'GAIAdata', 'HIPPARCOSdata', 'ETVData', 'HGPMdata',
     'RVmodel', 'GPmodel', 'RVFWHMmodel', 'TRANSITmodel', 'OutlierRVmodel', 
     'BINARIESmodel', 'GAIAmodel', 'RVGAIAmodel',
     'MODELS',
@@ -22,7 +22,7 @@ from enum import Enum
 
 from .pykima.utils import chdir
 
-from .Data import RVdata, PHOTdata, GAIAdata, ETVData
+from .Data import RVdata, PHOTdata, GAIAdata, HIPPARCOSdata, ETVData
 from .Data import HGPMdata as HGPMdata_original
 
 from .RVmodel import RVmodel
@@ -62,12 +62,16 @@ MODELS = Enum('MODELS', {m.__name__: m.__name__ for m in __models__})
 
 
 # add plot method to data classes
-from .pykima.display_hooks import plot_RVdata, plot_GAIAdata, plot_HGPMdata
+from .pykima.display_hooks import (
+    plot_RVdata, plot_GAIAdata, plot_HGPMdata, plot_TRANSITdata
+)
 
 # with SimpleTimer('display.plot*Data'):
 
 RVdata.plot = plot_RVdata
 GAIAdata.plot = plot_GAIAdata
+HIPPARCOSdata.plot = plot_GAIAdata
+PHOTdata.plot = plot_TRANSITdata
 
 def __getattr__(name):
     if name == "RVData":
