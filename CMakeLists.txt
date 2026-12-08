@@ -23,7 +23,7 @@ set(LOADTXT_PATH src/vendor/cpp-loadtxt/src)
 set(GCEM_PATH src/vendor/gcem/include)
 set(EIGEN_PATH src/vendor/eigen)
 set(SPLEAF_PATH src/vendor/spleaf/src/spleaf)
-# set(HODLR_PATH src/vendor/HODLR)
+set(LDF_PATH src/vendor/limbdarkfast)
 
 
 
@@ -256,6 +256,7 @@ endif()
 nanobind_add_module(transits NB_STATIC NB_DOMAIN kima 
                     src/kima/transits.cpp src/kima/kepler.cpp)
 target_compile_features(transits PRIVATE cxx_std_17)
+target_include_directories(transits PRIVATE ${LDF_PATH})
 
 
 # compilation settings for each module
@@ -266,7 +267,8 @@ foreach(targ distributions default_priors Data ConditionalPrior
   target_include_directories(${targ} PRIVATE ${INCLUDES})
   target_link_libraries(${targ} PRIVATE dnest4)
 endforeach()
-
+# add limbdarkfast to TRANSITmodel
+target_include_directories(TRANSITmodel PRIVATE ${LDF_PATH})
 
 # compilation settings for each module that requires Eigen
 foreach(targ GPmodel RVFWHMmodel RVFWHMRHKmodel SPLEAFmodel GAIAmodel RVGAIAmodel)
@@ -284,6 +286,7 @@ target_link_libraries(GP PRIVATE libspleaf)
 # compilation settings for Sampler
 target_compile_features(Sampler PRIVATE cxx_std_17)
 target_include_directories(Sampler PRIVATE ${INCLUDES_SPLEAF})
+target_include_directories(Sampler PRIVATE ${LDF_PATH})
 target_link_libraries(Sampler PRIVATE dnest4)
 target_link_libraries(Sampler PRIVATE libspleaf)
 
