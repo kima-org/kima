@@ -120,9 +120,7 @@ struct loadtxt {
                             record.push_back(std::numeric_limits<T>::quiet_NaN());
                         else
                             record.push_back(T{});
-                        }
                     }
-                    
                 }
                 line.erase(0, found + 1);
                 found = line.find_first_of(_delimiters);
