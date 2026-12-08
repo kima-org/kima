@@ -25,13 +25,30 @@ void TRANSITmodel::initialize_from_data(PHOTdata& data)
 void TRANSITmodel::get_ld(double& u1, double& u2) const
 {
     if (kipping_ld) {
-        const double sq = std::sqrt(ld1);
-        u1 = 2.0 * sq * ld2;
-        u2 = sq * (1.0 - 2.0 * ld2);
+        // q1, q2 = ld1, ld2
+        constexpr double eps = 0.35999999999999999;
+        constexpr double one_plus_eps = 1.0 + eps;
+        constexpr double one_plus_3eps = 1.0 + 3.0 * eps + 3.0 * eps * eps;
+        const double sqrt_ld1 = std::sqrt(ld1);
+        const double inv_den = 1.0 / (2.0 + 9.0 * eps * (1.0 + eps));
+
+        const double term1 = (1.0 + 2.0 * eps) * one_plus_3eps * ld2 - eps * eps * (2.0 + 3.0 * eps);
+        u1 = 2.0 * sqrt_ld1 * inv_den * term1;
+        const double term2 = one_plus_eps * (2.0 + 3.0 * eps) - 2.0 * one_plus_3eps * ld2;
+        u2 = -sqrt_ld1 * eps * eps * one_plus_eps * one_plus_eps * inv_den * term2;
     } else {
         u1 = ld1;
         u2 = ld2;
     }
+
+    // if (kipping_ld) {
+    //     const double sq = std::sqrt(ld1);
+    //     u1 = 2.0 * sq * ld2;
+    //     u2 = sq * (1.0 - 2.0 * ld2);
+    // } else {
+    //     u1 = ld1;
+    //     u2 = ld2;
+    // }
 }
 
 /// physical limb darkening: u1 > 0, u1 + u2 < 1, u1 + 2 u2 > 0
@@ -177,7 +194,8 @@ void TRANSITmodel::add_transit(const std::vector<double>& c, double sign)
 
         if (!tw.empty()) {
             auto ds = rsky_new(tw, t0, P, a, inc, ecc, omega);
-            auto f = quadratic_ld(ds, u1, u2, Rp);
+            // auto f = quadratic_ld(ds, u1, u2, Rp);
+            auto f = limbdarkfast::hybrid_flux(ds, Rp, {u1, u2}, limbdarkfast::Law::hybrid2);
             for (size_t k = 0; k < idx.size(); k++)
                 mu[idx[k]] += sign * (f[k] - 1.0);
         }
@@ -203,8 +221,9 @@ void TRANSITmodel::add_transit(const std::vector<double>& c, double sign)
     }
     else  // fallback and evaluate all the points
     {
-        auto ds = rsky_new(t, c[1], c[0], a_over_rs(c), c[4], c[5], c[6]);
-        auto f = quadratic_ld(ds, u1, u2, c[2]);
+        auto ds = rsky_new(t, t0, P, a, inc, ecc, omega);
+        // auto f = quadratic_ld(ds, u1, u2, Rp);
+        auto f = limbdarkfast::hybrid_flux(ds, Rp, {u1, u2}, limbdarkfast::Law::hybrid2);
         for (size_t i = 0; i < t.size(); i++)
             mu[i] += sign * (f[i] - 1.0);
     }

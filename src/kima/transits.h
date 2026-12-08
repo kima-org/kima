@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "kepler.h"
+#include "limbdarkfast.hpp"
 
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/vector.h>

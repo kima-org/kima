@@ -312,14 +312,19 @@ NB_MODULE(transits, m) {
     m.def("transit_model", [](
         const std::vector<double> &t,
         const double &P, const double &t0, const double &Rp, const double &a, 
-        const double &i, const double &ecc, const double &w)
+        const double &i, const double &ecc, const double &w,
+        const double &u1, const double &u2)
     {
         size_t size = t.size();
         struct Temp { std::vector<double> f; };
         Temp *temp = new Temp();
+        
         auto ds = rsky_new(t, t0, P, a, i, ecc, w);
-        temp->f = quadratic_ld(ds, 0.5, 0.1, Rp);
+
+        temp->f = quadratic_ld(ds, u1, u2, Rp);
+        // temp->f = limbdarkfast::hybrid_flux(ds, Rp, {u1, u2}, limbdarkfast::Law::hybrid2);
+
         nb::capsule owner(temp, [](void *p) noexcept { delete (Temp *) p; });
         return nb::ndarray<nb::numpy, double>(temp->f.data(), {size}, owner);
-    }, "t"_a, "P"_a, "t0"_a, "Rp"_a, "a"_a, "i"_a, "ecc"_a, "w"_a);
+    }, "t"_a, "P"_a, "t0"_a, "Rp"_a, "a"_a, "i"_a, "ecc"_a, "w"_a, "u1"_a, "u2"_a);
 }
