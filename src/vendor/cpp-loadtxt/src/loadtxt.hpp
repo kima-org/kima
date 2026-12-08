@@ -74,13 +74,17 @@ struct loadtxt {
 
             // read the entire line into a string (a record is terminated by a newline)
             string line;
-            getline(infile, line);
-
-            if (infile.eof() && line.empty())
+            if (!std::getline(infile, line))
                 break;
-            
-            if (line.find(_comments, 0) == 0)
+
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+
+            if (line.empty())
                 continue;
+            
+            if (!_comments.empty() && line.rfind(_comments, 0) == 0)
+                    continue;
 
             // // use a stringstream to separate the fields out of the line
             // stringstream ss(line);
@@ -94,8 +98,7 @@ struct loadtxt {
                     // convert the field to a double
                     try
                     {
-                        T val = convert(cell);
-                        record.push_back(val);
+                        record.push_back(convert(cell));
                     }
                     catch(const std::invalid_argument& e)
                     {
@@ -112,8 +115,12 @@ struct loadtxt {
                                 std::cerr << "other errors omitted\n";
                         }
                         _errors++;
-                        record.push_back(std::nan(""));
-                        // throw;
+
+                        if constexpr (std::is_floating_point_v<T>)
+                            record.push_back(std::numeric_limits<T>::quiet_NaN());
+                        else
+                            record.push_back(T{});
+                        }
                     }
                     
                 }
