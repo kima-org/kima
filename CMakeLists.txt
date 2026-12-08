@@ -260,7 +260,7 @@ target_compile_features(transits PRIVATE cxx_std_17)
 
 # compilation settings for each module
 foreach(targ distributions default_priors Data ConditionalPrior 
-        RVmodel RVmodelC OutlierRVmodel TRANSITmodel BINARIESmodel ETVmodel
+        RVmodel OutlierRVmodel TRANSITmodel BINARIESmodel ETVmodel
         ApodizedRVmodel RVHGPMmodel)
   target_compile_features(${targ} PRIVATE cxx_std_17)
   target_include_directories(${targ} PRIVATE ${INCLUDES})
