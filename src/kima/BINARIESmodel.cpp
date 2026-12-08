@@ -1200,7 +1200,7 @@ NB_MODULE(BINARIESmodel, m) {
                 "use a Student-t distribution for the likelihood (instead of Gaussian)")
         //
         .def_rw("index_from", &BINARIESmodel_publicist::index_from,
-                "what indexing convention to use for the labelling of keplerians, defaults to 1.")
+                "indexing convention for labelling Keplerian parameters")
         //
         .def_rw("known_object", &BINARIESmodel_publicist::known_object,
                 "whether to include (better) known extra Keplerian curve(s), should be true for BINARIESmodel")
