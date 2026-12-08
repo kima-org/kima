@@ -34,6 +34,65 @@ void RVGAIAmodel::initialize_from_data(RVdata& RV_data, GAIAdata& GAIA_data)
     conditional->set_default_priors(GAIA_data, RV_data);
 }
 
+std::vector<RVGAIAmodel::distribution> RVGAIAmodel::baseline_priors() const
+{
+    std::vector<distribution> p = {da_prior, dd_prior, mua_prior, mud_prior};
+    if (acceleration) {
+        p.push_back(accela_prior);
+        p.push_back(acceld_prior);
+        if (jerk) {
+            p.push_back(jerka_prior);
+            p.push_back(jerkd_prior);
+        }
+    }
+    return p;
+}
+
+// row i of the design matrix of the linear astrometric baseline parameters
+// (the parallax term is NOT included)
+void RVGAIAmodel::baseline_design_row(size_t i, double* x) const
+{
+    const double dt = GAIA_data.t[i] - GAIA_data.M0_epoch;
+    double s, c;
+    sincos(GAIA_data.psi[i], &s, &c);
+
+    size_t k = 0;
+    x[k++] = s;                       // da
+    x[k++] = c;                       // dd
+    x[k++] = daytoyear * dt * s;      // mua
+    x[k++] = daytoyear * dt * c;      // mud
+    if (acceleration) {
+        const double a = daytoyear2 * dt * dt / 2.0;
+        x[k++] = a * s;               // accela
+        x[k++] = a * c;               // acceld
+        if (jerk) {
+            const double j = daytoyear3 * dt * dt * dt / 6.0;
+            x[k++] = j * s;           // jerka
+            x[k++] = j * c;           // jerkd
+        }
+    }
+}
+
+namespace {
+// Conditional posterior of beta in  r = X beta + eps,  beta ~ N(m, diag(sig^2)),  eps ~ N(0, diag(1/ivar))
+std::pair<Eigen::VectorXd, Eigen::MatrixXd>
+conditional_gaussian(const Eigen::MatrixXd& X, const Eigen::VectorXd& r, const Eigen::VectorXd& ivar,
+                     const Eigen::VectorXd& m, const Eigen::VectorXd& sig)
+{
+    const Eigen::Index p = X.cols();
+    Eigen::MatrixXd XtD = X.transpose() * ivar.asDiagonal();
+    Eigen::MatrixXd A = XtD * X;
+    Eigen::VectorXd rhs = XtD * r;
+    for (Eigen::Index i = 0; i < p; i++) {
+        A(i, i) += 1.0 / (sig(i) * sig(i));
+        rhs(i)  += m(i) / (sig(i) * sig(i));
+    }
+    Eigen::LLT<Eigen::MatrixXd> llt(A);
+    Eigen::MatrixXd cov = llt.solve(Eigen::MatrixXd::Identity(p, p));
+    return {cov * rhs, cov};
+}
+}
+
 void RVGAIAmodel::set_baseline_model(size_t n)
 {
     n_baseline_params = n;
@@ -122,8 +181,12 @@ void RVGAIAmodel::setPriors()  // BUG: should be done by only one thread!
     
     betaprior = make_prior<Gaussian>(0, 1);
 
-    if (!Cprior)
-        Cprior = make_prior<Uniform>(RV_data.get_RV_min(), RV_data.get_RV_max());
+    if (!Cprior) {
+        if (marginalise_C)
+            Cprior = make_prior<Gaussian>(RV_data.get_RV_mean(), RV_data.get_RV_span());
+        else
+            Cprior = make_prior<Uniform>(RV_data.get_RV_min(), RV_data.get_RV_max());
+    }
 
     if (!J_RV_prior)
         J_RV_prior = make_prior<ModifiedLogUniform>(
@@ -183,6 +246,21 @@ void RVGAIAmodel::setPriors()  // BUG: should be done by only one thread!
                 jerkd_prior = make_prior<Gaussian>(0.0,10);
         }
     }
+
+    if ((marginalise_baseline || marginalise_C) && studentt)
+        throw std::runtime_error("marginalisation is only implemented for the Gaussian likelihood");
+
+    auto must_be_gaussian = [](const distribution& pr, const char* name) {
+        auto bare_ptr = pr.get();
+        if (typeid(*bare_ptr) != typeid(Gaussian))
+            throw std::runtime_error(std::string(name) + " must be Gaussian when marginalising");
+    };
+    if (marginalise_C)
+        must_be_gaussian(Cprior, "Cprior");
+    if (marginalise_baseline)
+        for (auto& pr : baseline_priors())
+            must_be_gaussian(pr, "da/dd/mua/mud/accel/jerk priors");
+
         
     if (known_object) { // KO mode!
         // if (n_known_object == 0) cout << "Warning: `known_object` is true, but `n_known_object` is set to 0";
@@ -236,22 +314,30 @@ void RVGAIAmodel::from_prior(RNG& rng)
         }
     }
     
-    background = Cprior->generate(rng);
+    if (marginalise_C)
+        background = 0.0;
+    else
+        background = Cprior->generate(rng);
     
-    da = da_prior->generate(rng);
-    dd = dd_prior->generate(rng);
-    mua = mua_prior->generate(rng);
-    mud = mud_prior->generate(rng);
-    plx = plx_prior->generate(rng);
-
-    if (acceleration){
-        accela = accela_prior->generate(rng);
-        acceld = acceld_prior->generate(rng);
-        if (jerk){
-            jerka = jerka_prior->generate(rng);
-            jerkd = jerkd_prior->generate(rng);
+    if (marginalise_baseline) {
+        da = dd = mua = mud = 0.0;
+        accela = acceld = jerka = jerkd = 0.0;
+    }
+    else {
+        da = da_prior->generate(rng);
+        dd = dd_prior->generate(rng);
+        mua = mua_prior->generate(rng);
+        mud = mud_prior->generate(rng);
+        if (acceleration) {
+            accela = accela_prior->generate(rng);
+            acceld = acceld_prior->generate(rng);
+            if (jerk) {
+                jerka = jerka_prior->generate(rng);
+                jerkd = jerkd_prior->generate(rng);
+            }
         }
     }
+    plx = plx_prior->generate(rng);
     
     if(RV_data._multi)
     {
@@ -428,7 +514,7 @@ void RVGAIAmodel::calculate_mu()
         cosi = components[j][5];
         Omega = components[j][6];
 
-        Mint = Mints[j];
+        // Mint = Mints[j];
         
         // K = MassConv::SemiAmp(P,ecc,Mint,M,cosi);
         // a0 = MassConv::SemiPhotPl(P,Mint,M,plx);
@@ -749,20 +835,23 @@ double RVGAIAmodel::perturb(RNG& rng)
                 }
             }
         }
+
         // propose new parameters
-        da_prior->perturb(da, rng);
-        dd_prior->perturb(dd, rng);
-        mua_prior->perturb(mua, rng);
-        mud_prior->perturb(mud, rng);
-        plx_prior->perturb(plx, rng);
-        if (acceleration){
-            accela_prior->perturb(accela, rng);
-            acceld_prior->perturb(acceld, rng);
-            if (jerk){
-                jerka_prior->perturb(jerka, rng);
-                jerkd_prior->perturb(jerkd, rng);
+        if (!marginalise_baseline) {
+            da_prior->perturb(da, rng);
+            dd_prior->perturb(dd, rng);
+            mua_prior->perturb(mua, rng);
+            mud_prior->perturb(mud, rng);
+            if (acceleration){
+                accela_prior->perturb(accela, rng);
+                acceld_prior->perturb(acceld, rng);
+                if (jerk){
+                    jerka_prior->perturb(jerka, rng);
+                    jerkd_prior->perturb(jerkd, rng);
+                }
             }
         }
+        plx_prior->perturb(plx, rng);
 
         //add astrometric solution back in
         for(size_t i=0; i<mu_GAIA.size(); i++)
@@ -799,7 +888,8 @@ double RVGAIAmodel::perturb(RNG& rng)
         }
         
         // propose new vsys
-        Cprior->perturb(background, rng);
+        if (!marginalise_C)
+            Cprior->perturb(background, rng);
 
         // propose new instrument offsets
         if (RV_data._multi){
@@ -856,6 +946,94 @@ double RVGAIAmodel::perturb(RNG& rng)
     return logH;
 }
 
+
+double RVGAIAmodel::marginalised_log_likelihood_GAIA() const
+{
+    const size_t N = GAIA_data.N();
+    const auto& w = GAIA_data.get_w();
+    const auto& wsig = GAIA_data.get_wsig();
+
+    const auto priors = baseline_priors();
+    const size_t p = priors.size();
+
+    Eigen::VectorXd m(p), lam_inv(p);
+    double logdetLambda = 0.0;
+    for (size_t k = 0; k < p; k++)
+    {
+        auto [mean, sigma, _1, _2] = priors[k]->getpars();
+        m(k) = mean;
+        lam_inv(k) = 1.0 / (sigma * sigma);
+        logdetLambda += 2.0 * std::log(sigma);
+    }
+
+    Eigen::MatrixXd XtDX = Eigen::MatrixXd::Zero(p, p);
+    Eigen::VectorXd XtDr = Eigen::VectorXd::Zero(p);
+    Eigen::VectorXd x(p);
+    double chi0 = 0.0, logdetD = 0.0;
+    const double jit2 = jitter_GAIA * jitter_GAIA;
+
+    for (size_t i = 0; i < N; i++)
+    {
+        const double var = wsig[i] * wsig[i] + jit2;
+        const double invvar = 1.0 / var;
+
+        baseline_design_row(i, x.data());
+
+        // mu_GAIA already contains planets, KO, TR, scan-dependent signal and plx*pf
+        const double r0 = w[i] - mu_GAIA[i] - x.dot(m);
+
+        XtDX.selfadjointView<Eigen::Lower>().rankUpdate(x, invvar);
+        XtDr += (invvar * r0) * x;
+        chi0 += r0 * r0 * invvar;
+        logdetD += std::log(var);
+    }
+
+    Eigen::MatrixXd A = XtDX.selfadjointView<Eigen::Lower>();
+    A.diagonal() += lam_inv;
+
+    Eigen::LLT<Eigen::MatrixXd> llt(A);
+    if (llt.info() != Eigen::Success)
+        return -std::numeric_limits<double>::infinity();
+
+    const double logdetA = 2.0 * llt.matrixLLT().diagonal().array().log().sum();
+    const double qAinvq = XtDr.dot(llt.solve(XtDr));
+
+    return -0.5 * (N * std::log(2.0 * M_PI) + logdetD + logdetLambda
+                   + logdetA + chi0 - qAinvq);
+}
+
+double RVGAIAmodel::marginalised_log_likelihood_RV() const
+{
+    const size_t N = RV_data.N();
+    const auto& y = RV_data.get_y();
+    const auto& sig = RV_data.get_sig();
+    const auto& obsi = RV_data.get_obsi();
+
+    const auto [Cmean, Csigma, _1, _2] = Cprior->getpars();
+
+    double chi0 = 0.0, logdetD = 0.0, S0 = 0.0, S1 = 0.0;
+    for (size_t i = 0; i < N; ++i)
+    {
+        double jit = RV_data._multi ? jitters[obsi[i] - 1] : jitter_RV;
+        double var = sig[i] * sig[i] + jit * jit;
+        double invvar = 1.0 / var;
+
+        // mu_RV contains planets, KO, TR, trend, offsets, betas (background = 0)
+        double resid = y[i] - mu_RV[i] - Cmean;
+
+        chi0 += resid * resid * invvar;
+        logdetD += std::log(var);
+        S0 += invvar;
+        S1 += resid * invvar;
+    }
+
+    double A = 1.0 / (Csigma * Csigma) + S0;
+
+    return -0.5 * (N * std::log(2.0 * M_PI) + logdetD + 2.0 * std::log(Csigma)
+                   + std::log(A) + chi0 - S1 * S1 / A);
+}
+
+
 /**
  * Calculate the log-likelihood for the current values of the parameters.
  * 
@@ -911,29 +1089,37 @@ double RVGAIAmodel::log_likelihood() const
     }
 
     else{
-        // The following code calculates the log likelihood
-        // in the case of a Gaussian likelihood
-        double var, jit, var_GAIA;
-        for(size_t i=0; i<N_GAIA; i++)
-        {
-            var_GAIA = wsig[i]*wsig[i] + jit_GAIA*jit_GAIA;
-
-            logL += - halflog2pi - 0.5*log(var_GAIA)
-                    - 0.5*(pow(w[i] - mu_GAIA[i], 2)/var_GAIA);
+        // Gaussian likelihood
+        if (marginalise_baseline) {
+            logL += marginalised_log_likelihood_GAIA();
+        }
+        else {
+            double var_GAIA;
+            for (size_t i = 0; i < N_GAIA; i++)
+            {
+                var_GAIA = wsig[i]*wsig[i] + jit_GAIA*jit_GAIA;
+                logL += - halflog2pi - 0.5*log(var_GAIA)
+                        - 0.5*(pow(w[i] - mu_GAIA[i], 2)/var_GAIA);
+            }
         }
         
-        for(size_t i=0; i<N_RV; i++)
-        {
-            if(RV_data._multi)
+        if (marginalise_C) {
+            logL += marginalised_log_likelihood_RV();
+        }
+        else {
+            double var, jit;
+            for (size_t i = 0; i < N_RV; i++)
             {
-                jit = jitters[obsi[i]-1];
-                var = sig[i]*sig[i] + jit*jit;
+                if (RV_data._multi) {
+                    jit = jitters[obsi[i]-1];
+                    var = sig[i]*sig[i] + jit*jit;
+                }
+                else
+                    var = sig[i]*sig[i] + jitter_RV*jitter_RV;
+
+                logL += - halflog2pi - 0.5*log(var)
+                        - 0.5*(pow(y[i] - mu_RV[i], 2)/var);
             }
-            else
-                var = sig[i]*sig[i] + jitter_RV*jitter_RV;
-    
-            logL += - halflog2pi - 0.5*log(var)
-                    - 0.5*(pow(y[i] - mu_RV[i], 2)/var);
         }
     }
     
@@ -944,13 +1130,15 @@ double RVGAIAmodel::log_likelihood() const
 
     if(std::isnan(logL) || std::isinf(logL))
     {
-        logL = std::numeric_limits<double>::infinity();
+        logL = -std::numeric_limits<double>::infinity();
     }
     return logL;
 }
 
 double RVGAIAmodel::get_log_likelihood(std::vector<double> parameters)
 {
+    setPriors();
+
     size_t k = 0;
 
     jitter_GAIA = parameters[k++];
@@ -1058,11 +1246,90 @@ double RVGAIAmodel::get_log_likelihood(std::vector<double> parameters)
 
     background = parameters[k++];
 
+    if (marginalise_baseline) {
+        da = dd = mua = mud = 0.0;
+        accela = acceld = jerka = jerkd = 0.0;
+    }
+    if (marginalise_C)
+        background = 0.0;
+
+
     calculate_mu();
     // calculate_mu_bkg();
 
     return log_likelihood();
 
+}
+
+
+std::tuple<std::vector<double>, std::vector<std::vector<double>>>
+RVGAIAmodel::get_conditional_marginalised(std::vector<double> parameters)
+{
+    // sets the whole state and recomputes mu_RV, mu_GAIA *without* the marginalised parameters
+    get_log_likelihood(parameters);
+
+    const size_t pb = marginalise_baseline ? baseline_priors().size() : 0;
+    const size_t q = (marginalise_C ? 1 : 0) + pb;
+
+    std::vector<double> mean(q, 0.0);
+    std::vector<std::vector<double>> cov(q, std::vector<double>(q, 0.0));
+    size_t off = 0;
+
+    auto store = [&](const std::pair<Eigen::VectorXd, Eigen::MatrixXd>& post) {
+        const size_t p = post.first.size();
+        for (size_t i = 0; i < p; i++) {
+            mean[off + i] = post.first(i);
+            for (size_t j = 0; j < p; j++)
+                cov[off + i][off + j] = post.second(i, j);
+        }
+        off += p;
+    };
+
+    if (marginalise_C)
+    {
+        const size_t N = RV_data.N();
+        const auto& y = RV_data.get_y();
+        const auto& sig = RV_data.get_sig();
+        const auto& obsi = RV_data.get_obsi();
+
+        Eigen::MatrixXd X = Eigen::MatrixXd::Ones(N, 1);
+        Eigen::VectorXd r(N), ivar(N);
+        for (size_t i = 0; i < N; i++) {
+            double jit = RV_data._multi ? jitters[obsi[i] - 1] : jitter_RV;
+            ivar(i) = 1.0 / (sig[i] * sig[i] + jit * jit);
+            r(i) = y[i] - mu_RV[i];
+        }
+        const auto [cm, cs, _1, _2] = Cprior->getpars();
+        store(conditional_gaussian(X, r, ivar,
+                                   Eigen::VectorXd::Constant(1, cm),
+                                   Eigen::VectorXd::Constant(1, cs)));
+    }
+
+    if (marginalise_baseline)
+    {
+        const size_t N = GAIA_data.N();
+        const auto& w = GAIA_data.get_w();
+        const auto& wsig = GAIA_data.get_wsig();
+        const auto priors = baseline_priors();
+
+        Eigen::MatrixXd X(N, pb);
+        Eigen::VectorXd r(N), ivar(N), m(pb), s(pb);
+        for (size_t i = 0; i < N; i++) {
+            ivar(i) = 1.0 / (wsig[i] * wsig[i] + jitter_GAIA * jitter_GAIA);
+            r(i) = w[i] - mu_GAIA[i];
+            Eigen::VectorXd row(pb);
+            baseline_design_row(i, row.data());
+            X.row(i) = row.transpose();
+        }
+        for (size_t k = 0; k < pb; k++) {
+            const auto [mean_k, sigma_k, _1, _2] = priors[k]->getpars();
+            m(k) = mean_k;
+            s(k) = sigma_k;
+        }
+        store(conditional_gaussian(X, r, ivar, m, s));
+    }
+
+    return {mean, cov};
 }
 
 
@@ -1303,6 +1570,8 @@ void RVGAIAmodel::save_setup() {
     fout << "n_known_object: " << n_known_object << endl;
     fout << "transiting_planet: " << transiting_planet << endl;
     fout << "n_transiting_planet: " << n_transiting_planet << endl;
+    fout << "marginalise_baseline: " << marginalise_baseline << endl;
+    fout << "marginalise_C: " << marginalise_C << endl;
 
     fout << "studentt: " << studentt << endl;
     fout << endl;
@@ -1456,6 +1725,8 @@ class RVGAIAmodel_publicist : public RVGAIAmodel
         using RVGAIAmodel::trend;
         using RVGAIAmodel::degree;
         using RVGAIAmodel::indicator_correlations;
+        using RVGAIAmodel::marginalise_baseline;
+        using RVGAIAmodel::marginalise_C;
 };
 
 
@@ -1499,6 +1770,12 @@ NB_MODULE(RVGAIAmodel, m) {
                 "Right Ascension of the target star (degrees)")
         .def_rw("DEC", &RVGAIAmodel_publicist::DEC,
                 "Declination of the target star (degrees)")
+
+        .def_rw("marginalise_baseline", &RVGAIAmodel_publicist::marginalise_baseline,
+                "Analytically marginalise da, dd, mua, mud (and accel./jerk) under Gaussian priors")
+        .def_rw("marginalise_C", &RVGAIAmodel_publicist::marginalise_C,
+                "Analytically marginalise the systemic velocity (Gaussian Cprior)")
+        .def("get_conditional_marginalised", &RVGAIAmodel::get_conditional_marginalised)
 
         //star mass
         .def_rw("star_mass", &RVGAIAmodel_publicist::star_mass,

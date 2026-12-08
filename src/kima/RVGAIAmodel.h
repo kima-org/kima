@@ -2,6 +2,8 @@
 
 #include <vector>
 #include <memory>
+#include <tuple>
+#include <typeinfo>
 #include "DNest4.h"
 #include "Data.h"
 #include "ConditionalPrior.h"
@@ -9,6 +11,7 @@
 #include "kepler.h"
 #include "postkepler.h"
 #include "AMDstability.h"
+#include <Eigen/Dense>
 
 using namespace std;
 using namespace DNest4;
@@ -60,7 +63,12 @@ class KIMA_API RVGAIAmodel
 
         /// include in the model linear correlations with indicators
         bool indicator_correlations = false;
-        
+
+        /// Analytically marginalise da, dd, mua, mud (+ accel/jerk) under Gaussian priors
+        /// (parallax is NOT marginalised: it enters K nonlinearly)
+        bool marginalise_baseline {false};
+        /// Analytically marginalise the systemic velocity (Cprior must be Gaussian)
+        bool marginalise_C {false};
     
     private:
     
@@ -208,6 +216,16 @@ class KIMA_API RVGAIAmodel
         distribution mua_prior;
         distribution mud_prior;
         distribution plx_prior;
+
+        std::vector<distribution> baseline_priors() const;
+        void baseline_design_row(size_t i, double* x) const;
+        double marginalised_log_likelihood_GAIA() const;
+        double marginalised_log_likelihood_RV() const;
+
+        /// Conditional Gaussian posterior (mean, covariance) of the marginalised
+        /// parameters, ordered [vsys (if marginalise_C), da, dd, mua, mud, (accela, acceld, (jerka, jerkd))]
+        std::tuple<std::vector<double>, std::vector<std::vector<double>>>
+        get_conditional_marginalised(std::vector<double> parameters);
 
         /* KO mode! */
         
