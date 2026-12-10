@@ -1066,8 +1066,8 @@ void GAIAmodel::save_setup() {
         fout << "accela_prior: " << *accela_prior << endl;
         fout << "acceld_prior: " << *acceld_prior << endl;
         if (jerk){
-            fout << "jerka _prior: " << *jerka_prior << endl;
-            fout << "jerkd _prior: " << *jerkd_prior << endl;
+            fout << "jerka_prior: " << *jerka_prior << endl;
+            fout << "jerkd_prior: " << *jerkd_prior << endl;
         }
     }
 

@@ -5911,22 +5911,33 @@ def report_gaia(res, show_prior=False, violins=False, layout='constrained',
     )
 
     mosaic = [
-        ["info", "info", "info", "orbit", "orbit", "orbit"],
+        [".",    "Np",   "Np",   "orbit", "orbit", "orbit"],
         ["p",    "p",    "p",    "orbit", "orbit", "orbit"],
+        ["pa",   "pa",   "pa",   "pi",    "pi",    "pi"],
         ["pa",   "pa",   "pa",   "pe",    "pe",    "pe"],
         ["da", "da", 'mua', 'mua', "plx", "plx"],
         ["dd", "dd", 'mud', 'mud', "jit", "jit"],
     ]
 
     fig, axs = plt.subplot_mosaic(mosaic, figsize=(8.3, 11.7), 
-                                  height_ratios=[1, 1, 1.2, 0.8, 0.8],
+                                  height_ratios=[1, 1, 0.5, 0.5, 0.8, 0.8],
                                   layout=layout,
                                   )
 
+    axs['info'] = fig.add_axes([0.02, 0.85, 0.1, 0.08])
     axs['info'].axis('off')
-    text = f'{res.star}\n\n'
+
+    text = f'{res.star}\n'
+    if hasattr(res, 'source_id'):
+        text += f'{res.source_id}\n\n'
+    else:
+        text += '\n'
+
     text += f'{res.model.name}\n'
-    text += f'N: {res.data.N}\n'
+    if res.model is MODELS.RVGAIAmodel:
+        text += f'N RV: {res.RVdata.N}  N Gaia: {res.GAIAdata.N} \n'
+    else:
+        text += f'N: {res.data.N}\n'
     text += f'logZ: {res.evidence:.2f}\n'
     text += f'ESS: {res.ESS}\n'
     text += f'fix: {res.fix}, $N_{{p, max}}: {res.npmax}$\n'
@@ -5941,11 +5952,19 @@ def report_gaia(res, show_prior=False, violins=False, layout='constrained',
         text += 'student-t: True\n'
     axs['info'].text(0, 0, text, va='bottom')
 
+    if res.fix:
+        axs['Np'].axis('off')
+    else:
+        ax = axs['Np']
+        res.plot_posterior_np(ax=ax, show_ESS=False)
+        ax.set(title='', ylabel='', yticks=[], yticklabels=[])
+
+    plims = distribution_support(res.priors['Pprior'])
 
     res.plot_posterior_periods(ax=axs['p'], title=False)
-    axs['p'].set(ylabel='posterior')
+    axs['p'].set(ylabel='posterior', xlim=plims)
 
-    _, _, cm = plot_random_samples_astrometry(res, Np=1, axs=[axs['orbit']],
+    _, _, cm = plot_random_samples_astrometry(res, axs=[axs['orbit']],
                                               colorbar=False, return_colorbar=True)
     axs['orbit'].set(title='')
     cbax = axs['orbit'].inset_axes([0.7, 0.07, 0.25, 0.04])
@@ -5953,15 +5972,31 @@ def report_gaia(res, show_prior=False, violins=False, layout='constrained',
     cbax.set(xlabel='MJD', xticks=[])
 
     # period vs semi-major axis and vs eccentricity
-    res.plot3(ax1=axs['pa'], ax2=axs['pe'], show_prior=show_prior)
+    res.plot3(ax1=axs['pa'], ax2=axs['pe'], show_prior=show_prior, rasterized=True)
     axs['pa'].sharex(axs['pe'])
     axs['pa'].set(title='', xlabel='Period [days]', yscale='log')
     axs['pe'].set(title='', xlabel='Period [days]')
-    plims = distribution_support(res.priors['Pprior'])
+    
     axs['pa'].set_xlim(*plims)
-    klims = list(distribution_support(res.priors['aprior']))
-    klims[0] = max(1e-3, klims[0])
-    axs['pa'].set_ylim(*klims)
+    if res.model is MODELS.GAIAmodel:
+        klims = list(distribution_support(res.priors['aprior']))
+        klims[0] = max(1e-3, klims[0])
+        axs['pa'].set_ylim(*klims)
+
+    i = np.rad2deg(np.arccos(np.clip(res.posteriors.cosi, -1, 1)))
+    axs['pi'].semilogx(res.posteriors.P, i, '.', ms=1, alpha=0.1,
+                       rasterized=True)
+
+    if show_prior:
+        P = distribution_rvs(res.priors['Pprior'], 5_000)
+        i = np.rad2deg(np.arccos(distribution_rvs(res.priors['cosiprior'], 5_000)))
+        axs['pi'].semilogx(P, i, 'k.', ms=1, alpha=0.1, zorder=-1,
+                           rasterized=True)
+
+    axs['pi'].set_xlim(*plims)
+    axs['pi'].set(ylabel='inclination [°]', ylim=(0, 180), 
+                  yticks=np.arange(0, 181, 45), xticks=[], xticklabels=[])
+
 
     # baseline solution
     if violins:
@@ -5992,26 +6027,30 @@ def report_gaia(res, show_prior=False, violins=False, layout='constrained',
     axs['plx'].text(0.05, 0.95, plx_estimate, va='top', transform=axs['plx'].transAxes)
     # 
     jit_estimate = percentile68_ranges_latex(res.posteriors.jitter)
-    getattr(axs['jit'], func)(res.posteriors.jitter, **kw)
+    getattr(axs['jit'], func)(res.posteriors.jitter[:, 0], **kw)
     axs['jit'].text(0.05, 0.95, jit_estimate, va='top', transform=axs['jit'].transAxes)
 
     if show_prior:
         if func == 'violinplot':
             kw['facecolor'] = 'gray'
-        getattr(axs['da'], func)(distribution_rvs(res.priors['da_prior'], res.ESS), **kw, positions=[0])
-        getattr(axs['dd'], func)(distribution_rvs(res.priors['dd_prior'], res.ESS), **kw, positions=[0])
-        getattr(axs['mua'], func)(distribution_rvs(res.priors['mua_prior'], res.ESS), **kw, positions=[0])
-        getattr(axs['mud'], func)(distribution_rvs(res.priors['mud_prior'], res.ESS), **kw, positions=[0])
-        getattr(axs['plx'], func)(distribution_rvs(res.priors['parallax_prior'], res.ESS), **kw, positions=[0])
-        getattr(axs['jit'], func)(distribution_rvs(res.priors['Jprior'], res.ESS), **kw, positions=[0])
+        kw['positions'] = [0.5]
+        getattr(axs['da'], func)(distribution_rvs(res.priors['da_prior'], res.ESS), **kw)
+        getattr(axs['dd'], func)(distribution_rvs(res.priors['dd_prior'], res.ESS), **kw)
+        getattr(axs['mua'], func)(distribution_rvs(res.priors['mua_prior'], res.ESS), **kw)
+        getattr(axs['mud'], func)(distribution_rvs(res.priors['mud_prior'], res.ESS), **kw)
+        getattr(axs['plx'], func)(distribution_rvs(res.priors['parallax_prior'], res.ESS), **kw)
+        if res.model is MODELS.GAIAmodel:
+            getattr(axs['jit'], func)(distribution_rvs(res.priors['Jprior'], res.ESS), **kw)
+        if res.model is MODELS.RVGAIAmodel:
+            getattr(axs['jit'], func)(distribution_rvs(res.priors['J_GAIA_prior'], res.ESS), **kw)
 
     if show_prior:
-        axs['da'].set(yticks=[0, 1], yticklabels=['prior', r'$\Delta \alpha$'+'\n[mas]'])
-        axs['dd'].set(yticks=[0, 1], yticklabels=['prior', r'$\Delta \delta$'+'\n[mas]'])
-        axs['mua'].set(yticks=[0, 1], yticklabels=['prior', r'$\mu \alpha$'+'\n[mas/yr]'])
-        axs['mud'].set(yticks=[0, 1], yticklabels=['prior', r'$\mu \delta$'+'\n[mas/yr]'])
-        axs['plx'].set(yticks=[0, 1], yticklabels=['prior', r'$\pi$'+'\n'+'[mas]'])
-        axs['jit'].set(yticks=[0, 1], yticklabels=['prior', 'jitter'+'\n'+'[mas]'])
+        axs['da'].set(yticks=[0.5, 1], yticklabels=['prior', r'$\Delta \alpha$'+'\n[mas]'])
+        axs['dd'].set(yticks=[0.5, 1], yticklabels=['prior', r'$\Delta \delta$'+'\n[mas]'])
+        axs['mua'].set(yticks=[0.5, 1], yticklabels=['prior', r'$\mu \alpha$'+'\n[mas/yr]'])
+        axs['mud'].set(yticks=[0.5, 1], yticklabels=['prior', r'$\mu \delta$'+'\n[mas/yr]'])
+        axs['plx'].set(yticks=[0.5, 1], yticklabels=['prior', r'$\pi$'+'\n'+'[mas]'])
+        axs['jit'].set(yticks=[0.5, 1], yticklabels=['prior', 'jitter'+'\n'+'[mas]'])
     else:
         axs['da'].set(yticks=[1], yticklabels=[r'$\Delta \alpha$'+'\n[mas]'])
         axs['dd'].set(yticks=[1], yticklabels=[r'$\Delta \delta$'+'\n[mas]'])
