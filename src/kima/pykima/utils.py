@@ -37,6 +37,7 @@ def get_ephemeris():
     """
     import urllib.parse
     import pooch
+
     params = {
         'format': 'text',
         'TABLE_TYPE': 'VECTORS',
@@ -53,12 +54,13 @@ def get_ephemeris():
     }
     params = urllib.parse.urlencode(params, safe="'")
     url = f"https://ssd.jpl.nasa.gov/api/horizons.api?{params}"
-    known_hash = 'e5bc1458840973041bb97f4ab249876554bf201109cad7930477be6633bda5fe'
+    # known_hash = 'e5bc1458840973041bb97f4ab249876554bf201109cad7930477be6633bda5fe'
+    known_hash = None
     ephemeris_file = pooch.retrieve(
         url, known_hash=known_hash, 
         fname='ephemeris.csv', path=pooch.os_cache('kima')
     )
-    print(f"Ephemeris data downloaded to {ephemeris_file}")
+    # print(f"Ephemeris data downloaded to {ephemeris_file}")
 
     with open(ephemeris_file, 'r') as f:
         # find $$SOE and $$EOE lines
