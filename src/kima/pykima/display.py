@@ -616,8 +616,15 @@ def plot_PKE(res, mask=None, include_known_object=False, include_transiting_plan
 
         try:
             P_prior = distribution_rvs(res.priors['Pprior'], n)
-            if gaia:
+            E_prior = distribution_rvs(res.priors['eprior'], n)
+
+            if res.model is MODELS.GAIAmodel:
                 K_prior = distribution_rvs(res.priors['aprior'], n)
+            elif res.model is MODELS.RVGAIAmodel:
+                a_prior = distribution_rvs(res.priors['aprior'], n)
+                cosi_prior = distribution_rvs(res.priors['cosiprior'], n)
+                plx_prior = distribution_rvs(res.priors['parallax_prior'], n)
+                K_prior = np.vectorize(Kfroma0)(P_prior, a_prior, E_prior, cosi_prior, plx_prior)
             else:
                 K_prior = distribution_rvs(res.priors['Kprior'], n)
             E_prior = distribution_rvs(res.priors['eprior'], n)
