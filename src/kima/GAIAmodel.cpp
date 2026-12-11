@@ -224,7 +224,7 @@ void GAIAmodel::setPriors()  // BUG: should be done by only one thread!
     if (known_object) { // KO mode!
         // if (n_known_object == 0) cout << "Warning: `known_object` is true, but `n_known_object` is set to 0";
         for (int i = 0; i < n_known_object; i++){
-            if (!KO_Pprior[i] || !KO_aprior[i] || !KO_eprior[i] || !KO_phiprior[i] || !KO_Wprior[i] || !KO_cosiprior[i] || !KO_Wprior[i])
+            if (!KO_Pprior[i] || !KO_aprior[i] || !KO_eprior[i] || !KO_phiprior[i] || !KO_wprior[i] || !KO_cosiprior[i] || !KO_Wprior[i])
             {
                 std::string p = "KO_Pprior, KO_aprior, KO_eprior, KO_phiprior, KO_wprior, KO_cosiprior, KO_Wprior";
                 std::string msg = "When known_object=true, must set priors for each of " + p;
