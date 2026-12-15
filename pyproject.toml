@@ -27,7 +27,7 @@ dependencies = [
     "loguniform",
     "kumaraswamy",
     "uncertainties",
-    "urepr",
+    "urepr>=0.0.2",
     "astropy",
     "jaxlib", 
     "jax",
