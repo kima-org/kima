@@ -856,6 +856,56 @@ double GAIAmodel::get_log_likelihood(std::vector<double> parameters)
 }
 
 
+std::tuple<std::vector<double>, std::vector<std::vector<double>>>
+GAIAmodel::get_conditional_marginalised(std::vector<double> parameters)
+{
+    // sets the whole state and recomputes mu *without* the marginalised parameters
+    get_log_likelihood(parameters);
+
+    const size_t pb = marginalise_baseline ? baseline_priors().size() : 0;
+
+    std::vector<double> mean(pb, 0.0);
+    std::vector<std::vector<double>> cov(pb, std::vector<double>(pb, 0.0));
+    size_t off = 0;
+
+    auto store = [&](const std::pair<Eigen::VectorXd, Eigen::MatrixXd>& post) {
+        const size_t p = post.first.size();
+        for (size_t i = 0; i < p; i++) {
+            mean[off + i] = post.first(i);
+            for (size_t j = 0; j < p; j++)
+                cov[off + i][off + j] = post.second(i, j);
+        }
+        off += p;
+    };
+
+    if (marginalise_baseline)
+    {
+        const size_t N = data.N();
+        const auto& w = data.get_w();
+        const auto& wsig = data.get_wsig();
+        const auto priors = baseline_priors();
+
+        Eigen::MatrixXd X(N, pb);
+        Eigen::VectorXd r(N), ivar(N), m(pb), s(pb);
+        for (size_t i = 0; i < N; i++) {
+            ivar(i) = 1.0 / (wsig[i] * wsig[i] + jitter * jitter);
+            r(i) = w[i] - mu[i];
+            Eigen::VectorXd row(pb);
+            baseline_design_row(i, row.data());
+            X.row(i) = row.transpose();
+        }
+        for (size_t k = 0; k < pb; k++) {
+            const auto [mean_k, sigma_k, _1, _2] = priors[k]->getpars();
+            m(k) = mean_k;
+            s(k) = sigma_k;
+        }
+        store(conditional_gaussian(X, r, ivar, m, s));
+    }
+
+    return {mean, cov};
+}
+
+
 void GAIAmodel::print(std::ostream& out) const
 {
     // output precision
@@ -1223,6 +1273,8 @@ NB_MODULE(GAIAmodel, m) {
 
         .def_rw("marginalise_baseline", &GAIAmodel_publicist::marginalise_baseline,
                 "Analytically marginalise the linear baseline parameters (da, dd, mua, mud, parallax, accel., jerk) under Gaussian priors")
+        .def("get_conditional_marginalised", &GAIAmodel::get_conditional_marginalised)
+
 
         .def("set_scan_dep_signal", &GAIAmodel::set_scan_dep_signal,
              "set whether the model includes a model for potential scan-angle dependent signals")

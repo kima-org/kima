@@ -159,7 +159,12 @@ class KIMA_API GAIAmodel
         size_t n_baseline_params {5};
         size_t get_n_baseline_params() { return n_baseline_params; }
         void set_baseline_model(size_t n_baseline_params);
-        
+
+        /// Conditional Gaussian posterior (mean, covariance) of the marginalised
+        /// parameters, ordered [da, dd, mua, mud, (accela, acceld, (jerka, jerkd))]
+        std::tuple<std::vector<double>, std::vector<std::vector<double>>>
+        get_conditional_marginalised(std::vector<double> parameters);
+
         distribution accela_prior;
         distribution acceld_prior;
         distribution jerka_prior;
