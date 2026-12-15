@@ -12,3 +12,9 @@ def test_get_parallax_factors():
     c = SkyCoord.from_name('51 Peg')
     get_parallax_factors(c.ra.value, c.dec.value, Time('2024-01-01').jd)
 
+def test_percentile68_ranges_latex():
+    from numpy.random import rand, randn
+    from kima.pykima.utils import percentile68_ranges_latex
+    percentile68_ranges_latex(rand(100))
+    percentile68_ranges_latex(rand(100), common_exponent=False)
+    percentile68_ranges_latex(randn(1000), collapse=True)
