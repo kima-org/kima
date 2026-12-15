@@ -65,6 +65,8 @@ class KIMA_API RVGAIAmodel
         /// Analytically marginalise the systemic velocity (Cprior must be Gaussian)
         bool marginalise_C {false};
     
+        std::vector<bool> KO_in_astrometry;
+
     private:
     
         DNest4::RJObject<RVGAIAConditionalPrior> planets =

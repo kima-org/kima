@@ -130,6 +130,8 @@ void RVGAIAmodel::set_known_object(size_t n)
     known_object = true;
     n_known_object = n;
 
+    KO_in_astrometry.assign(n, true);
+
     KO_Pprior.resize(n);
     KO_aprior.resize(n);
     KO_eprior.resize(n);
@@ -613,11 +615,11 @@ void RVGAIAmodel::remove_known_object()
         F = -a0*(sin(KO_w[j]) * cos(KO_W[j]) + cos(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
         G = -a0*(sin(KO_w[j]) * sin(KO_W[j]) - cos(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
 
-        auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, KO_e[j], KO_P[j], KO_phi[j], GAIA_data.M0_epoch);
-        for (size_t i = 0; i < GAIA_data.N(); i++)
-        {
-            mu_GAIA[i] -= wk[i];
-        }
+        if (KO_in_astrometry[j]) {
+            auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, KO_e[j], KO_P[j], KO_phi[j], GAIA_data.M0_epoch);
+            for (size_t i = 0; i < GAIA_data.N(); i++)
+                mu_GAIA[i] -= wk[i];
+        } 
 
         auto v = brandt::keplerian(RV_data.t, KO_P[j], K, KO_e[j], KO_w[j], KO_phi[j], GAIA_data.M0_epoch);
         for (size_t i = 0; i < RV_data.N(); i++)
@@ -647,10 +649,10 @@ void RVGAIAmodel::add_known_object()
         F = -a0*(sin(KO_w[j]) * cos(KO_W[j]) + cos(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
         G = -a0*(sin(KO_w[j]) * sin(KO_W[j]) - cos(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
         
-        auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, KO_e[j], KO_P[j], KO_phi[j], GAIA_data.M0_epoch);
-        for (size_t i = 0; i < GAIA_data.N(); i++)
-        {
-            mu_GAIA[i] += wk[i];
+        if (KO_in_astrometry[j]) {
+            auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, KO_e[j], KO_P[j], KO_phi[j], GAIA_data.M0_epoch);
+            for (size_t i = 0; i < GAIA_data.N(); i++)
+                mu_GAIA[i] += wk[i];
         }
 
         auto v = brandt::keplerian(RV_data.t, KO_P[j], K, KO_e[j], KO_w[j], KO_phi[j], GAIA_data.M0_epoch);
@@ -1727,6 +1729,7 @@ class RVGAIAmodel_publicist : public RVGAIAmodel
         using RVGAIAmodel::indicator_correlations;
         using RVGAIAmodel::marginalise_baseline;
         using RVGAIAmodel::marginalise_C;
+        using RVGAIAmodel::KO_in_astrometry;
 };
 
 
@@ -1924,6 +1927,8 @@ NB_MODULE(RVGAIAmodel, m) {
 
         // known object priors
         // ? should these setters check if known_object is true?
+        .def_rw("KO_in_astrometry", &RVGAIAmodel_publicist::KO_in_astrometry, 
+                "whether each known object is included in the astrometry model")
         .def_prop_rw("KO_Pprior",
                      [](RVGAIAmodel &m) { return m.KO_Pprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_Pprior = vd; },
