@@ -879,6 +879,8 @@ double GAIAmodel::get_log_likelihood(std::vector<double> parameters)
 std::tuple<std::vector<double>, std::vector<std::vector<double>>>
 GAIAmodel::get_conditional_marginalised(std::vector<double> parameters)
 {
+    setPriors();
+
     // sets the whole state and recomputes mu *without* the marginalised parameters
     get_log_likelihood(parameters);
 
