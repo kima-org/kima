@@ -68,6 +68,26 @@ void GAIAmodel::baseline_design_row(size_t i, double* x) const
     }
 }
 
+namespace {
+// Conditional posterior of beta in  r = X beta + eps,  beta ~ N(m, diag(sig^2)),  eps ~ N(0, diag(1/ivar))
+std::pair<Eigen::VectorXd, Eigen::MatrixXd>
+conditional_gaussian(const Eigen::MatrixXd& X, const Eigen::VectorXd& r, const Eigen::VectorXd& ivar,
+                     const Eigen::VectorXd& m, const Eigen::VectorXd& sig)
+{
+    const Eigen::Index p = X.cols();
+    Eigen::MatrixXd XtD = X.transpose() * ivar.asDiagonal();
+    Eigen::MatrixXd A = XtD * X;
+    Eigen::VectorXd rhs = XtD * r;
+    for (Eigen::Index i = 0; i < p; i++) {
+        A(i, i) += 1.0 / (sig(i) * sig(i));
+        rhs(i)  += m(i) / (sig(i) * sig(i));
+    }
+    Eigen::LLT<Eigen::MatrixXd> llt(A);
+    Eigen::MatrixXd cov = llt.solve(Eigen::MatrixXd::Identity(p, p));
+    return {cov * rhs, cov};
+}
+}
+
 void GAIAmodel::set_baseline_model(size_t n)
 {
     n_baseline_params = n;
