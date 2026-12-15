@@ -4362,10 +4362,11 @@ def plot_random_samples(res, ncurves=50, Np=None, samples=None, tt=None, over=0.
         from .astrometry_plots import plot_random_samples_astrometry
         from .utils import get_function_args
         args = get_function_args(plot_random_samples_astrometry)
+        kwargs_astrometry = {k:v for k, v in kwargs.items() if k in args}
         fig, axs = plot_random_samples_astrometry(
             res, Np=Np, nsamples=ncurves, samples=samples, 
             include_jitter=include_jitters_in_points, colormap=colormap,
-            **kwargs
+            **kwargs_astrometry
         )
         for arg in args:
             kwargs.pop(arg, None)

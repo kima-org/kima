@@ -386,7 +386,7 @@ def _residual_panel(ax, ref, d, opt, time_label):
 
 def plot_astrometry(res, Np=None, nsamples=30, *, summary=False, samples=None,
                     ref_sample=None, full_orbit=False, show_sample_data=True,
-                    include_jitter=False, show_samples_legend=True, 
+                    include_jitter=False, show_legend=True, show_samples_legend=True, 
                     show_ref_sample_legend=True, seed=None, axs=None,
                     colormap='plasma', colorbar=True, return_colorbar=False,
                     ):
@@ -476,7 +476,8 @@ def plot_astrometry(res, Np=None, nsamples=30, *, summary=False, samples=None,
         axs = [fig.add_subplot(gs[i // ncols, i % ncols]) for i in range(n)]
         resax = fig.add_subplot(gs[-1, :]) if summary else None
     else:
-        fig, resax = axs[0].figure, None
+        fig = [ax.figure for ax in axs if ax][0]
+        resax = None
 
     jitter = float(np.ravel(ref_sample[res.indices['jitter']])[0]) if include_jitter else 0.0
 
@@ -496,6 +497,8 @@ def plot_astrometry(res, Np=None, nsamples=30, *, summary=False, samples=None,
         # shape (n_samples, n_orbits, 4): P, e, a0, i
 
     for ax, key in zip(axs, keys):
+        if ax is None:
+            continue
         if key == 'scan':
             _scan_panel(ax, ref, views, d, opt)
         else:
@@ -507,16 +510,21 @@ def plot_astrometry(res, Np=None, nsamples=30, *, summary=False, samples=None,
 
     ref_label = 'max-likelihood sample' if ref_is_default else 'reference sample'
 
-    handles = [Line2D([], [], color='k', lw=1.8, label=ref_label)]
-    if len(views) > 0:
-        handles.append(Line2D([], [], color=ENS_COLOR, lw=1, label=f'{len(views)} posterior samples'))
-    handles.append(Line2D([], [], marker='o', ls='', mfc='0.7', mec='k', mew=0.3, label='Gaia (O-C + component)'))
-    axs[0].legend(handles=handles, loc='lower left', fontsize=7, framealpha=0.85)
+    if show_legend:
+        handles = [Line2D([], [], color='k', lw=1.8, label=ref_label)]
+        if len(views) > 0:
+            handles.append(Line2D([], [], color=ENS_COLOR, lw=1, label=f'{len(views)} posterior samples'))
+        handles.append(Line2D([], [], marker='o', ls='', mfc='0.7', mec='k', mew=0.3, label='Gaia (O-C + component)'))
+        for ax in axs:
+            if ax is None:
+                continue
+            ax.legend(handles=handles, loc='lower left', fontsize=7, framealpha=0.85)
+            break
 
     if colorbar:
         fig.colorbar(
             ScalarMappable(norm=opt.norm, cmap=colormap), 
-            ax=list(axs) + ([resax] if resax else []),
+            ax=list(filter(None, axs)) + ([resax] if resax else []),
             label=time_label, shrink=0.9
         )
 
