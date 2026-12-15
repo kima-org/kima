@@ -44,11 +44,6 @@ class KIMA_API RVGAIAmodel
         /// whether to print parameters indexing at 0 or 1
         int index_from {1};
     
-        // include (better) known extra Keplerian curve(s)? (KO mode!)
-//         bool known_object {false};
-        // how many known objects
-//         int n_known_object {0};
-
         /// stellar mass (in units of Msun)
         double star_mass {1.0};
         
