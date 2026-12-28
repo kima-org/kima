@@ -9,7 +9,10 @@ def test_get_parallax_factors():
     from kima.pykima.utils import get_parallax_factors
     from astropy.coordinates import SkyCoord
     from astropy.time import Time
-    c = SkyCoord.from_name('51 Peg')
+
+    # c = SkyCoord.from_name('51 Peg')
+    c = SkyCoord(344.36658536, 20.76883251, unit='deg') # to work offline
+
     get_parallax_factors(c.ra.value, c.dec.value, Time('2024-01-01').jd)
 
 def test_percentile68_ranges_latex():
