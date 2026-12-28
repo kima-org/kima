@@ -4,22 +4,6 @@
 
 namespace AMD
 {
-    /**
-     * Returns the indices that would sort an array.
-     * @param array input array
-     * @return indices w.r.t sorted array
-    */
-    vector<size_t> argsort(const vd &array) {
-        vector<size_t> indices(array.size());
-        iota(indices.begin(), indices.end(), 0);
-        sort(indices.begin(), indices.end(),
-                  [&array](size_t left, size_t right) -> bool {
-                      // sort indices according to corresponding array element
-                      return array[left] < array[right];
-                  });
-        return indices;
-    }
-
     int AMD_stable(const vector<vd>& components, double star_mass)
     {
         //? order of parameters: P, K, φ, ecc, w
@@ -31,7 +15,7 @@ namespace AMD
         for (size_t i = 0; i < NP; i++)
             periods[i] = components[i][0];
 
-        auto indices = argsort(periods);
+        auto indices = DNest4::argsort(periods);
         
         int j = 0;
         for (auto i : indices)

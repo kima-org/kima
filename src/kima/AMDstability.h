@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <numeric>
 
+#include "DNest4.h"
+
 // for nanobind
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/vector.h>
@@ -31,7 +33,6 @@ typedef vector<double> vd;
 
 namespace AMD
 {
-    vector<size_t> argsort(const vd &array);
     int AMD_stable(const vector<vd>& components, double star_mass=1.0);
     double total_AMD_system(vd mu, vd a, vd e, vd i);
     vd am_circular(vd mu, vd a);
