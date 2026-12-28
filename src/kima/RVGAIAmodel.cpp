@@ -133,20 +133,20 @@ void RVGAIAmodel::set_known_object(size_t n)
     KO_in_astrometry.assign(n, true);
 
     KO_Pprior.resize(n);
-    KO_aprior.resize(n);
+    KO_Kprior.resize(n);
     KO_eprior.resize(n);
     KO_phiprior.resize(n);
     KO_wprior.resize(n);
     KO_cosiprior.resize(n);
     KO_Wprior.resize(n);
 
-    KO_P.resize(n);
-    KO_a.resize(n);
-    KO_e.resize(n);
-    KO_phi.resize(n);
-    KO_w.resize(n);
-    KO_cosi.resize(n);
-    KO_W.resize(n);
+    KO_P.assign(n, 0.0);
+    KO_K.assign(n, 0.0);
+    KO_e.assign(n, 0.0);
+    KO_phi.assign(n, 0.0);
+    KO_w.assign(n, 0.0);
+    KO_cosi.assign(n, 0.0);
+    KO_W.assign(n, 0.0);
 
     // KO_Mints.resize(n);
 }
@@ -160,20 +160,20 @@ void RVGAIAmodel::set_transiting_planet(size_t n)
     // jitKO_perturb_prob = 0.3;
 
     TR_Pprior.resize(n);
-    TR_aprior.resize(n);
+    TR_Kprior.resize(n);
     TR_eprior.resize(n);
     TR_Tcprior.resize(n);
     TR_wprior.resize(n);
     TR_cosiprior.resize(n);
     TR_Wprior.resize(n);
 
-    TR_P.resize(n);
-    TR_a.resize(n);
-    TR_e.resize(n);
-    TR_Tc.resize(n);
-    TR_w.resize(n);
-    TR_cosi.resize(n);
-    TR_W.resize(n);
+    TR_P.assign(n, 0.0);
+    TR_K.assign(n, 0.0);
+    TR_e.assign(n, 0.0);
+    TR_Tc.assign(n, 0.0);
+    TR_w.assign(n, 0.0);
+    TR_cosi.assign(n, 0.0);
+    TR_W.assign(n, 0.0);
 }
 
 /* set default priors if the user didn't change them */
@@ -267,9 +267,9 @@ void RVGAIAmodel::setPriors()  // BUG: should be done by only one thread!
     if (known_object) { // KO mode!
         // if (n_known_object == 0) cout << "Warning: `known_object` is true, but `n_known_object` is set to 0";
         for (int i = 0; i < n_known_object; i++){
-            if (!KO_Pprior[i] || !KO_aprior[i] || !KO_eprior[i] || !KO_phiprior[i] || !KO_wprior[i] || !KO_cosiprior[i] || !KO_Wprior[i])
+            if (!KO_Pprior[i] || !KO_Kprior[i] || !KO_eprior[i] || !KO_phiprior[i] || !KO_wprior[i] || !KO_cosiprior[i] || !KO_Wprior[i])
             {
-                std::string p = "KO_Pprior, KO_aprior, KO_eprior, KO_phiprior, KO_wprior, KO_cosiprior, KO_Wprior";
+                std::string p = "KO_Pprior, KO_Kprior, KO_eprior, KO_phiprior, KO_wprior, KO_cosiprior, KO_Wprior";
                 std::string msg = "When known_object=true, must set priors for each of " + p;
                 throw std::logic_error(msg);
             }
@@ -278,9 +278,9 @@ void RVGAIAmodel::setPriors()  // BUG: should be done by only one thread!
 
     if (transiting_planet) {
         for (size_t i = 0; i < n_transiting_planet; i++) {
-            if (!TR_Pprior[i] || !TR_aprior[i] || !TR_eprior[i] || !TR_Tcprior[i] || !TR_wprior[i] || !TR_cosiprior[i] || !TR_Wprior[i])
+            if (!TR_Pprior[i] || !TR_Kprior[i] || !TR_eprior[i] || !TR_Tcprior[i] || !TR_wprior[i] || !TR_cosiprior[i] || !TR_Wprior[i])
             {
-                std::string p = "TR_Pprior, TR_aprior, TR_eprior, TR_Tcprior, TR_wprior, TR_cosiprior, TR_Wprior";
+                std::string p = "TR_Pprior, TR_Kprior, TR_eprior, TR_Tcprior, TR_wprior, TR_cosiprior, TR_Wprior";
                 std::string msg = "When transiting_planet=true, must set priors for each of " + p;
                 throw std::logic_error(msg);
             }
@@ -370,7 +370,7 @@ void RVGAIAmodel::from_prior(RNG& rng)
 
         for (int i=0; i<n_known_object; i++){
             KO_P[i] = KO_Pprior[i]->generate(rng);
-            KO_a[i] = KO_aprior[i]->generate(rng);
+            KO_K[i] = KO_Kprior[i]->generate(rng);
             KO_e[i] = KO_eprior[i]->generate(rng);
             KO_phi[i] = KO_phiprior[i]->generate(rng);
             KO_w[i] = KO_wprior[i]->generate(rng);
@@ -383,7 +383,7 @@ void RVGAIAmodel::from_prior(RNG& rng)
         for (int i = 0; i < n_transiting_planet; i++)
         {
             TR_P[i] = TR_Pprior[i]->generate(rng);
-            TR_a[i] = TR_aprior[i]->generate(rng);
+            TR_K[i] = TR_Kprior[i]->generate(rng);
             TR_e[i] = TR_eprior[i]->generate(rng);
             TR_Tc[i] = TR_Tcprior[i]->generate(rng);
             TR_w[i] = TR_wprior[i]->generate(rng);
@@ -512,7 +512,7 @@ void RVGAIAmodel::calculate_mu()
         P = components[j][0];
         phi = components[j][1];
         ecc = components[j][2];
-        a0 = components[j][3];
+        K = components[j][3];
         omega = components[j][4];
         cosi = components[j][5];
         Omega = components[j][6];
@@ -521,19 +521,20 @@ void RVGAIAmodel::calculate_mu()
         
         // K = MassConv::SemiAmp(P,ecc,Mint,M,cosi);
         // a0 = MassConv::SemiPhotPl(P,Mint,M,plx);
-        // a0 = MassConv::SemiPhotfromK(P,K,ecc,cosi,plx);
-        K = MassConv::KfromSemiPhot(P,a0,ecc,cosi,plx);
-        
+        // K = MassConv::KfromSemiPhot(P, a0, ecc, cosi, plx);
+        a0 = MassConv::SemiPhotfromK(P, K, ecc, cosi, plx);
+
         A = a0*(cos(omega) * cos(Omega) - sin(omega) * sin(Omega) * cosi);
         B = a0*(cos(omega) * sin(Omega) + sin(omega) * cos(Omega) * cosi);
         F = -a0*(sin(omega) * cos(Omega) + cos(omega) * sin(Omega) * cosi);
         G = -a0*(sin(omega) * sin(Omega) - cos(omega) * cos(Omega) * cosi);
-        
-        auto wk = brandt::keplerian_gaia(GAIA_data.t,GAIA_data.psi, A, B, F, G, ecc, P, phi, GAIA_data.M0_epoch);
-        for(size_t i=0; i<N_GAIA; i++)
+
+        auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, ecc, P, phi, GAIA_data.M0_epoch);
+        for (size_t i = 0; i < N_GAIA; i++)
             mu_GAIA[i] += wk[i];
+
         auto v = brandt::keplerian(RV_data.t, P, K, ecc, omega, phi, GAIA_data.M0_epoch);
-        for(size_t i=0; i<N_RV; i++)
+        for (size_t i = 0; i < N_RV; i++)
             mu_RV[i] += v[i];
             
     }
@@ -599,22 +600,21 @@ void RVGAIAmodel::calculate_mu()
 
 void RVGAIAmodel::remove_known_object()
 {
-    double a0, K;
     double A, B, F, G; //, X, Y;
     for (int j = 0; j < n_known_object; j++)
     {
         // K = MassConv::SemiAmp(KO_P[j], KO_e[j], KO_Mints[j], KO_M[j], KO_cosi[j]);
         // a0 = MassConv::SemiPhotPl(KO_P[j], KO_Mints[j], KO_M[j], plx);
 
-        // a0 = MassConv::SemiPhotfromK(KO_P[j],KO_K[j],KO_e[j],KO_cosi[j],plx);
-        // K = KO_K[j];
-        K = MassConv::KfromSemiPhot(KO_P[j],KO_a[j],KO_e[j],KO_cosi[j],plx);
-        a0 = KO_a[j];
-        
-        A = a0*(cos(KO_w[j]) * cos(KO_W[j]) - sin(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
-        B = a0*(cos(KO_w[j]) * sin(KO_W[j]) + sin(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
-        F = -a0*(sin(KO_w[j]) * cos(KO_W[j]) + cos(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
-        G = -a0*(sin(KO_w[j]) * sin(KO_W[j]) - cos(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
+        double K = KO_K[j];
+        double a0 = SemiPhotfromK(KO_P[j], K, KO_e[j], KO_cosi[j], plx);
+        // a0 = KO_K[j];
+        // K = KfromSemiPhot(KO_P[j],KO_K[j],KO_e[j],KO_cosi[j],plx);
+
+        A = a0 * (cos(KO_w[j]) * cos(KO_W[j]) - sin(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
+        B = a0 * (cos(KO_w[j]) * sin(KO_W[j]) + sin(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
+        F = -a0 * (sin(KO_w[j]) * cos(KO_W[j]) + cos(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
+        G = -a0 * (sin(KO_w[j]) * sin(KO_W[j]) - cos(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
 
         if (KO_in_astrometry[j]) {
             auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, KO_e[j], KO_P[j], KO_phi[j], GAIA_data.M0_epoch);
@@ -624,9 +624,7 @@ void RVGAIAmodel::remove_known_object()
 
         auto v = brandt::keplerian(RV_data.t, KO_P[j], K, KO_e[j], KO_w[j], KO_phi[j], GAIA_data.M0_epoch);
         for (size_t i = 0; i < RV_data.N(); i++)
-        {
             mu_RV[i] -= v[i];
-        }
     }
 }
 
@@ -640,16 +638,16 @@ void RVGAIAmodel::add_known_object()
         // K = MassConv::SemiAmp(KO_P[j], KO_e[j], KO_Mints[j], KO_M[j], KO_cosi[j]);
         // a0 = MassConv::SemiPhotPl(KO_P[j], KO_Mints[j], KO_M[j], plx);
 
-        // a0 = MassConv::SemiPhotfromK(KO_P[j],KO_K[j],KO_e[j],KO_cosi[j],plx);
-        // K = KO_K[j];
-        K = MassConv::KfromSemiPhot(KO_P[j],KO_a[j],KO_e[j],KO_cosi[j],plx);
-        a0 = KO_a[j];
+        double K = KO_K[j];
+        double a0 = SemiPhotfromK(KO_P[j], K, KO_e[j], KO_cosi[j], plx);
+        // a0 = KO_K[j];
+        // K = KfromSemiPhot(KO_P[j],KO_K[j],KO_e[j],KO_cosi[j],plx);
 
-        A = a0*(cos(KO_w[j]) * cos(KO_W[j]) - sin(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
-        B = a0*(cos(KO_w[j]) * sin(KO_W[j]) + sin(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
-        F = -a0*(sin(KO_w[j]) * cos(KO_W[j]) + cos(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
-        G = -a0*(sin(KO_w[j]) * sin(KO_W[j]) - cos(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
-        
+        A = a0 * (cos(KO_w[j]) * cos(KO_W[j]) - sin(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
+        B = a0 * (cos(KO_w[j]) * sin(KO_W[j]) + sin(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
+        F = -a0 * (sin(KO_w[j]) * cos(KO_W[j]) + cos(KO_w[j]) * sin(KO_W[j]) * KO_cosi[j]);
+        G = -a0 * (sin(KO_w[j]) * sin(KO_W[j]) - cos(KO_w[j]) * cos(KO_W[j]) * KO_cosi[j]);
+
         if (KO_in_astrometry[j]) {
             auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, KO_e[j], KO_P[j], KO_phi[j], GAIA_data.M0_epoch);
             for (size_t i = 0; i < GAIA_data.N(); i++)
@@ -658,24 +656,26 @@ void RVGAIAmodel::add_known_object()
 
         auto v = brandt::keplerian(RV_data.t, KO_P[j], K, KO_e[j], KO_w[j], KO_phi[j], GAIA_data.M0_epoch);
         for (size_t i = 0; i < RV_data.N(); i++)
-        {
             mu_RV[i] += v[i];
-        }
     }
 }
 
 void RVGAIAmodel::remove_transiting_planet()
 {
     const double twopi = 2.0 * M_PI;
-    double K;
-    for (int j = 0; j < n_transiting_planet; j++) {
-        double w = TR_w[j], e = TR_e[j], P = TR_P[j], Tc = TR_Tc[j];
 
-        double A = TR_a[j]*(cos(TR_w[j]) * cos(TR_W[j]) - sin(TR_w[j]) * sin(TR_W[j]) * TR_cosi[j]);
-        double B = TR_a[j]*(cos(TR_w[j]) * sin(TR_W[j]) + sin(TR_w[j]) * cos(TR_W[j]) * TR_cosi[j]);
-        double F = -TR_a[j]*(sin(TR_w[j]) * cos(TR_W[j]) + cos(TR_w[j]) * sin(TR_W[j]) * TR_cosi[j]);
-        double G = -TR_a[j]*(sin(TR_w[j]) * sin(TR_W[j]) - cos(TR_w[j]) * cos(TR_W[j]) * TR_cosi[j]);
-        
+    for (int j = 0; j < n_transiting_planet; j++) {
+        double w = TR_w[j], e = TR_e[j], P = TR_P[j], Tc = TR_Tc[j], W = TR_W[j];
+        double K = TR_K[j];
+
+        // K = MassConv::KfromSemiPhot(P, TR_a[j], e, TR_cosi[j], plx);
+        double a0 = SemiPhotfromK(KO_P[j], TR_K[j], KO_e[j], KO_cosi[j], plx);
+
+        double A = a0 * (cos(w) * cos(W) - sin(w) * sin(W) * TR_cosi[j]);
+        double B = a0 * (cos(w) * sin(W) + sin(w) * cos(W) * TR_cosi[j]);
+        double F = -a0 * (sin(w) * cos(W) + cos(w) * sin(W) * TR_cosi[j]);
+        double G = -a0 * (sin(w) * sin(W) - cos(w) * cos(W) * TR_cosi[j]);
+
         // Tc -> phi
         double f_c = M_PI / 2.0 - w;
         double E_c = 2.0 * atan2(sqrt(1.0 - e) * sin(f_c/2.0),
@@ -685,7 +685,6 @@ void RVGAIAmodel::remove_transiting_planet()
         phi = fmod(phi, twopi);
         if (phi < 0) phi += twopi;
 
-        K = MassConv::KfromSemiPhot(P,TR_a[j],e,TR_cosi[j],plx);
 
         auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, e, P, phi, GAIA_data.M0_epoch);
         for (size_t i = 0; i < GAIA_data.N(); i++)
@@ -700,15 +699,19 @@ void RVGAIAmodel::remove_transiting_planet()
 void RVGAIAmodel::add_transiting_planet()
 {
     const double twopi = 2.0 * M_PI;
-    double K;
+    // double K;
     for (int j = 0; j < n_transiting_planet; j++) {
-        double w = TR_w[j], e = TR_e[j], P = TR_P[j], Tc = TR_Tc[j];
-
-        double A = TR_a[j]*(cos(TR_w[j]) * cos(TR_W[j]) - sin(TR_w[j]) * sin(TR_W[j]) * TR_cosi[j]);
-        double B = TR_a[j]*(cos(TR_w[j]) * sin(TR_W[j]) + sin(TR_w[j]) * cos(TR_W[j]) * TR_cosi[j]);
-        double F = -TR_a[j]*(sin(TR_w[j]) * cos(TR_W[j]) + cos(TR_w[j]) * sin(TR_W[j]) * TR_cosi[j]);
-        double G = -TR_a[j]*(sin(TR_w[j]) * sin(TR_W[j]) - cos(TR_w[j]) * cos(TR_W[j]) * TR_cosi[j]);
+        double w = TR_w[j], e = TR_e[j], P = TR_P[j], Tc = TR_Tc[j], W = TR_W[j];
+        double K = TR_K[j];
         
+        // K = MassConv::KfromSemiPhot(P,TR_a[j],e,TR_cosi[j],plx);
+        double a0 = SemiPhotfromK(KO_P[j], TR_K[j], KO_e[j], KO_cosi[j], plx);
+
+        double A = a0 * (cos(w) * cos(W) - sin(w) * sin(W) * TR_cosi[j]);
+        double B = a0 * (cos(w) * sin(W) + sin(w) * cos(W) * TR_cosi[j]);
+        double F = -a0 * (sin(w) * cos(W) + cos(w) * sin(W) * TR_cosi[j]);
+        double G = -a0 * (sin(w) * sin(W) - cos(w) * cos(W) * TR_cosi[j]);
+
         // Tc -> phi
         double f_c = M_PI / 2.0 - w;
         double E_c = 2.0 * atan2(sqrt(1.0 - e) * sin(f_c/2.0),
@@ -718,7 +721,6 @@ void RVGAIAmodel::add_transiting_planet()
         phi = fmod(phi, twopi);
         if (phi < 0) phi += twopi;
 
-        K = MassConv::KfromSemiPhot(P,TR_a[j],e,TR_cosi[j],plx);
 
         auto wk = brandt::keplerian_gaia(GAIA_data.t, GAIA_data.psi, A, B, F, G, e, P, phi, GAIA_data.M0_epoch);
         for (size_t i = 0; i < GAIA_data.N(); i++)
@@ -779,7 +781,7 @@ double RVGAIAmodel::perturb(RNG& rng)
 
             for (int i=0; i<n_known_object; i++){
                 logH += KO_Pprior[i]->perturb(KO_P[i], rng);
-                logH += KO_aprior[i]->perturb(KO_a[i], rng);
+                logH += KO_Kprior[i]->perturb(KO_K[i], rng);
                 logH += KO_eprior[i]->perturb(KO_e[i], rng);
                 logH += KO_phiprior[i]->perturb(KO_phi[i], rng);
                 logH += KO_wprior[i]->perturb(KO_w[i], rng);
@@ -800,7 +802,7 @@ double RVGAIAmodel::perturb(RNG& rng)
             for (int i = 0; i < n_transiting_planet; i++)
             {
                 logH += TR_Pprior[i]->perturb(TR_P[i], rng);
-                logH += TR_aprior[i]->perturb(TR_a[i], rng);
+                logH += TR_Kprior[i]->perturb(TR_K[i], rng);
                 logH += TR_eprior[i]->perturb(TR_e[i], rng);
                 logH += TR_Tcprior[i]->perturb(TR_Tc[i], rng);
                 logH += TR_wprior[i]->perturb(TR_w[i], rng);
@@ -827,18 +829,6 @@ double RVGAIAmodel::perturb(RNG& rng)
     }
     else //perturb background solution
     {
-        //subtract astrometric solution
-        for(size_t i=0; i<mu_GAIA.size(); i++)
-        {
-            mu_GAIA[i] += -(da + mua * daytoyear * (GAIA_data.t[i]-GAIA_data.M0_epoch)) * sin(GAIA_data.psi[i]) - (dd + mud * daytoyear * (GAIA_data.t[i]-GAIA_data.M0_epoch)) * cos(GAIA_data.psi[i]) - plx*GAIA_data.pf[i];
-            if (acceleration){
-                mu_GAIA[i] += - (accela * daytoyear2 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),2) / 2) * sin(GAIA_data.psi[i]) - (acceld * daytoyear2 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),2) / 2) * cos(GAIA_data.psi[i]);
-                if (jerk){
-                    mu_GAIA[i] += - (jerka * daytoyear3 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),3) / 6) * sin(GAIA_data.psi[i]) - (jerkd * daytoyear3 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),3) / 6) * cos(GAIA_data.psi[i]);
-                }
-            }
-        }
-
         // propose new parameters
         if (!marginalise_baseline) {
             logH += da_prior->perturb(da, rng);
@@ -849,43 +839,8 @@ double RVGAIAmodel::perturb(RNG& rng)
                 logH += accela_prior->perturb(accela, rng);
                 logH += acceld_prior->perturb(acceld, rng);
                 if (jerk){
-                    jerka_prior->perturb(jerka, rng);
-                    jerkd_prior->perturb(jerkd, rng);
-                }
-            }
-        }
-        plx_prior->perturb(plx, rng);
-
-        //add astrometric solution back in
-        for(size_t i=0; i<mu_GAIA.size(); i++)
-        {
-            mu_GAIA[i] += (da + mua * daytoyear * (GAIA_data.t[i]-GAIA_data.M0_epoch)) * sin(GAIA_data.psi[i]) + (dd + mud * daytoyear * (GAIA_data.t[i]-GAIA_data.M0_epoch)) * cos(GAIA_data.psi[i]) + plx*GAIA_data.pf[i];
-            if (acceleration){
-                mu_GAIA[i] += (accela * daytoyear2 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),2) / 2) * sin(GAIA_data.psi[i]) + (acceld * daytoyear2 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),2) / 2) * cos(GAIA_data.psi[i]);
-                if (jerk){
-                    mu_GAIA[i] += (jerka * daytoyear3 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),3) / 6) * sin(GAIA_data.psi[i]) + (jerkd * daytoyear3 * pow((GAIA_data.t[i]-GAIA_data.M0_epoch),3) / 6) * cos(GAIA_data.psi[i]);
-                }
-            }
-        }
-        
-        for(size_t i=0; i<mu_RV.size(); i++)
-        {
-            //subtract vsys
-            mu_RV[i] -= background;
-            if(trend) {
-                mu_RV[i] -= slope * (RV_data.t[i] - tmid) +
-                            quadr * pow(RV_data.t[i] - tmid, 2) +
-                            cubic * pow(RV_data.t[i] - tmid, 3);
-            }
-            if(RV_data._multi) {
-                for(size_t j=0; j<offsets.size(); j++){
-                    if (RV_data.obsi[i] == j+1) { mu_RV[i] -= offsets[j]; }
-                }
-            }
-    
-            if(indicator_correlations) {
-                for(size_t j = 0; j < RV_data.number_indicators; j++){
-                    mu_RV[i] -= betas[j] * actind[j][i];
+                    logH += jerka_prior->perturb(jerka, rng);
+                    logH += jerkd_prior->perturb(jerkd, rng);
                 }
             }
         }
@@ -915,27 +870,9 @@ double RVGAIAmodel::perturb(RNG& rng)
                 logH += betaprior->perturb(betas[j], rng);
             }
         }
-        
-        for(size_t i=0; i<mu_RV.size(); i++)
-        {
-            mu_RV[i] += background;
-            if(trend) {
-                mu_RV[i] += slope * (RV_data.t[i] - tmid) +
-                            quadr * pow(RV_data.t[i] - tmid, 2) +
-                            cubic * pow(RV_data.t[i] - tmid, 3);
-            }
-            if(RV_data._multi) {
-                for(size_t j=0; j<offsets.size(); j++){
-                    if (RV_data.obsi[i] == j+1) { mu_RV[i] += offsets[j]; }
-                }
-            }
 
-            if(indicator_correlations) {
-                for(size_t j = 0; j < RV_data.number_indicators; j++){
-                    mu_RV[i] += betas[j]*actind[j][i];
-                }
-            }
-        }
+        staleness = 11; // forces update=false in calculate_mu()
+        calculate_mu(); // rebuilds mu_GAIA and mu_RV from scratch
         
     }
 
@@ -1202,7 +1139,7 @@ double RVGAIAmodel::get_log_likelihood(std::vector<double> parameters)
         for (auto &P: KO_P)        P = parameters[k++];
         for (auto &phi: KO_phi)    phi = parameters[k++];
         for (auto &e: KO_e)        e = parameters[k++];
-        for (auto &a: KO_a)        a = parameters[k++];
+        for (auto &K: KO_K)        K = parameters[k++];
         for (auto &w: KO_w)        w = parameters[k++];
         for (auto &cosi: KO_cosi)  cosi = parameters[k++];
         for (auto &Om: KO_W)       Om = parameters[k++];
@@ -1212,7 +1149,7 @@ double RVGAIAmodel::get_log_likelihood(std::vector<double> parameters)
     if(transiting_planet){
         remove_transiting_planet();
         for (auto &P: TR_P)        P = parameters[k++];
-        for (auto &a: TR_a)        a = parameters[k++];
+        for (auto &K: TR_K)        K = parameters[k++];
         for (auto &Tc: TR_Tc)      Tc = parameters[k++];
         for (auto &e: TR_e)        e = parameters[k++];
         for (auto &w: TR_w)        w = parameters[k++];
@@ -1405,7 +1342,7 @@ void RVGAIAmodel::print(std::ostream& out) const
         for (auto P: KO_P) out << P << "\t";
         for (auto phi: KO_phi) out << phi << "\t";
         for (auto e: KO_e) out << e << "\t";
-        for (auto a: KO_a) out << a << "\t";
+        for (auto K: KO_K) out << K << "\t";
         for (auto w: KO_w) out << w << "\t";
         for (auto cosi: KO_cosi) out << cosi << "\t";
         for (auto Om: KO_W) out << Om << "\t";
@@ -1413,7 +1350,7 @@ void RVGAIAmodel::print(std::ostream& out) const
 
     if(transiting_planet){
         for (auto P: TR_P)   out << P  << "\t";
-        for (auto a: TR_a)   out << a  << "\t";
+        for (auto K: TR_K)   out << K  << "\t";
         for (auto Tc: TR_Tc) out << Tc << "\t";
         for (auto e: TR_e)   out << e  << "\t";
         for (auto w: TR_w)   out << w  << "\t";
@@ -1507,7 +1444,7 @@ string RVGAIAmodel::description() const
         printi(n_known_object, "KO_P");
         printi(n_known_object, "KO_phi");
         printi(n_known_object, "KO_ecc");
-        printi(n_known_object, "KO_a");
+        printi(n_known_object, "KO_K");
         printi(n_known_object, "KO_w");
         printi(n_known_object, "KO_cosi");
         printi(n_known_object, "KO_W");
@@ -1515,7 +1452,7 @@ string RVGAIAmodel::description() const
     
     if(transiting_planet) {
         printi(n_transiting_planet, "TR_P");
-        printi(n_transiting_planet, "TR_a");
+        printi(n_transiting_planet, "TR_K");
         printi(n_transiting_planet, "TR_Tc");
         printi(n_transiting_planet, "TR_ecc");
         printi(n_transiting_planet, "TR_w");
@@ -1532,7 +1469,7 @@ string RVGAIAmodel::description() const
         printi(maxpl, "P");
         printi(maxpl, "phi");
         printi(maxpl, "ecc");
-        printi(maxpl, "a");
+        printi(maxpl, "K");
         printi(maxpl, "w");
         printi(maxpl, "cosi");
         printi(maxpl, "W");
@@ -1652,7 +1589,7 @@ void RVGAIAmodel::save_setup() {
         fout << "Pprior: " << *conditional->Pprior << endl;
         fout << "phiprior: " << *conditional->phiprior << endl;
         fout << "eprior: " << *conditional->eprior << endl;
-        fout << "aprior: " << *conditional->aprior << endl;
+        fout << "Kprior: " << *conditional->Kprior << endl;
         fout << "wprior: " << *conditional->wprior << endl;
         fout << "cosiprior: " << *conditional->cosiprior << endl;
         fout << "Wprior: " << *conditional->Wprior << endl;
@@ -1670,7 +1607,7 @@ void RVGAIAmodel::save_setup() {
         fout << endl << "[priors.known_object]" << endl;
         for(int i=0; i<n_known_object; i++){
             fout << "Pprior_" << i << ": " << *KO_Pprior[i] << endl;
-            fout << "aprior_" << i << ": " << *KO_aprior[i] << endl;
+            fout << "Kprior_" << i << ": " << *KO_Kprior[i] << endl;
             fout << "eprior_" << i << ": " << *KO_eprior[i] << endl;
             fout << "phiprior_" << i << ": " << *KO_phiprior[i] << endl;
             fout << "wprior_" << i << ": " << *KO_wprior[i] << endl;
@@ -1684,7 +1621,7 @@ void RVGAIAmodel::save_setup() {
         for (int i = 0; i < n_transiting_planet; i++)
         {
             fout << "Pprior_" << i << ": " << *TR_Pprior[i] << endl;
-            fout << "aprior_" << i << ": " << *TR_aprior[i] << endl;
+            fout << "Kprior_" << i << ": " << *TR_Kprior[i] << endl;
             fout << "eprior_" << i << ": " << *TR_eprior[i] << endl;
             fout << "Tcprior_" << i << ": " << *TR_Tcprior[i] << endl;
             fout << "wprior_" << i << ": " << *TR_wprior[i] << endl;
@@ -1936,29 +1873,35 @@ NB_MODULE(RVGAIAmodel, m) {
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_Pprior = vd; },
                      "Prior for KO orbital period(s) (days)")
         .def_prop_rw("KO_aprior",
-                     [](RVGAIAmodel &m) { return m.KO_aprior; },
-                     [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_aprior = vd; },
+                     [](RVGAIAmodel &m) { std::cout << "`aprior` is deprecated, Keplerians are now parameterized with the semi-amplitude K"; },
+                     [](RVGAIAmodel &m, std::vector<distribution>& vd) {
+                        throw std::logic_error("`aprior` is deprecated, Keplerians are now parameterized with the semi-amplitude K");
+                      },
                      "Prior for KO photocentre semi-major axis(es) (mas)")
+        .def_prop_rw("KO_Kprior",
+                     [](RVGAIAmodel &m) { return m.KO_Kprior; },
+                     [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_Kprior = vd; },
+                     "Prior for KO radial velocity semi-amplitude")
         .def_prop_rw("KO_eprior",
                      [](RVGAIAmodel &m) { return m.KO_eprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_eprior = vd; },
-                     "Prior for KO eccentricity(ies)")
+                     "Prior for KO eccentricity")
         .def_prop_rw("KO_wprior",
                      [](RVGAIAmodel &m) { return m.KO_wprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_wprior = vd; },
-                     "Prior for KO argument(s) of periastron")
+                     "Prior for KO argument of periastron")
         .def_prop_rw("KO_phiprior",
                      [](RVGAIAmodel &m) { return m.KO_phiprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_phiprior = vd; },
-                     "Prior for KO mean anomaly(ies)")
+                     "Prior for KO mean anomaly")
         .def_prop_rw("KO_cosiprior",
                      [](RVGAIAmodel &m) { return m.KO_cosiprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_cosiprior = vd; },
-                     "Prior for cosine of KO inclination(s)")
+                     "Prior for cosine of KO inclination")
         .def_prop_rw("KO_Wprior",
                      [](RVGAIAmodel &m) { return m.KO_Wprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.KO_Wprior = vd; },
-                     "Prior for KO longitude(s) of ascending node")
+                     "Prior for KO longitude of ascending node")
 
         // Transiting planet priors
         // ? should these setters check if TR is true?
@@ -1967,29 +1910,35 @@ NB_MODULE(RVGAIAmodel, m) {
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_Pprior = vd; },
                      "Prior for TR orbital period(s)")
         .def_prop_rw("TR_aprior",
-                     [](RVGAIAmodel &m) { return m.TR_aprior; },
-                     [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_aprior = vd; },
+                     [](RVGAIAmodel &m) { std::cout << "`aprior` is deprecated, Keplerians are now parameterized with the semi-amplitude K"; },
+                     [](RVGAIAmodel &m, std::vector<distribution>& vd) {
+                        throw std::logic_error("`aprior` is deprecated, Keplerians are now parameterized with the semi-amplitude K");
+                      },
                      "Prior for TR photocentre semi-major axis(es) (mas)")
+        .def_prop_rw("TR_Kprior",
+                     [](RVGAIAmodel &m) { return m.TR_Kprior; },
+                     [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_Kprior = vd; },
+                     "Prior for TR radial velocity semi-amplitude")
         .def_prop_rw("TR_eprior",
                      [](RVGAIAmodel &m) { return m.TR_eprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_eprior = vd; },
-                     "Prior for TR eccentricity(ies)")
+                     "Prior for TR eccentricity")
         .def_prop_rw("TR_wprior",
                      [](RVGAIAmodel &m) { return m.TR_wprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_wprior = vd; },
-                     "Prior for TR argument(s) of periastron")
+                     "Prior for TR argument of periastron")
         .def_prop_rw("TR_Tcprior",
                      [](RVGAIAmodel &m) { return m.TR_Tcprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_Tcprior = vd; },
-                     "Prior for TR mean anomaly(ies)")
+                     "Prior for TR mean anomaly")
         .def_prop_rw("TR_cosiprior",
                      [](RVGAIAmodel &m) { return m.TR_cosiprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_cosiprior = vd; },
-                     "Prior for cosine of TR inclination(s)")
+                     "Prior for cosine of TR inclination")
         .def_prop_rw("TR_Wprior",
                      [](RVGAIAmodel &m) { return m.TR_Wprior; },
                      [](RVGAIAmodel &m, std::vector<distribution>& vd) { m.TR_Wprior = vd; },
-                     "Prior for TR longitude(s) of ascending node")
+                     "Prior for TR longitude of ascending node")
 
         // conditional object
         .def_prop_rw("conditional",

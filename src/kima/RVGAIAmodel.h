@@ -107,7 +107,7 @@ class KIMA_API RVGAIAmodel
         // Parameters for the known object, if set. Use geometric parameters rather than thiele_innes
         // double KO_P, KO_K, KO_e, KO_phi, KO_w;
         std::vector<double> KO_P;
-        std::vector<double> KO_a;
+        std::vector<double> KO_K;
         std::vector<double> KO_e;
         std::vector<double> KO_phi;
         std::vector<double> KO_w;
@@ -116,7 +116,7 @@ class KIMA_API RVGAIAmodel
 
         // Parameters for the transiting planet, if set
         std::vector<double> TR_P;
-        std::vector<double> TR_a;
+        std::vector<double> TR_K;
         std::vector<double> TR_e;
         std::vector<double> TR_Tc;
         std::vector<double> TR_w;
@@ -236,7 +236,7 @@ class KIMA_API RVGAIAmodel
         void set_known_object(size_t known_object);
         // priors for KO mode!
         std::vector<distribution> KO_Pprior;
-        std::vector<distribution> KO_aprior;
+        std::vector<distribution> KO_Kprior;
         std::vector<distribution> KO_eprior;
         std::vector<distribution> KO_phiprior;
         std::vector<distribution> KO_wprior;
@@ -256,7 +256,7 @@ class KIMA_API RVGAIAmodel
         void set_transiting_planet(size_t transiting_planet);
 
         std::vector<distribution> TR_Pprior;
-        std::vector<distribution> TR_aprior;
+        std::vector<distribution> TR_Kprior;
         std::vector<distribution> TR_eprior;
         std::vector<distribution> TR_Tcprior;
         std::vector<distribution> TR_wprior;
