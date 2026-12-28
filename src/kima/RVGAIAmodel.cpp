@@ -303,7 +303,7 @@ void RVGAIAmodel::from_prior(RNG& rng)
     save_setup();
 
     planets.from_prior(rng);
-    planets.consolidate_diff();
+    // planets.consolidate_diff();
     
     
     jitter_GAIA = J_GAIA_prior->generate(rng);
@@ -419,8 +419,9 @@ void RVGAIAmodel::calculate_mu()
 //     const vector<double>& pf = data.get_pf();
 
     // Update or from scratch?
-    bool update = (planets.get_added().size() < planets.get_components().size()) &&
-            (staleness <= 10);
+    bool update = false;
+    // bool update = (planets.get_added().size() < planets.get_components().size()) &&
+    //         (staleness <= 10);
 
     // Get the components
     const vector< vector<double> >& components = (update)?(planets.get_added()):
@@ -740,10 +741,10 @@ double RVGAIAmodel::perturb(RNG& rng)
     auto actind = RV_data.get_actind();
     double tmid = RV_data.get_t_middle();
 
-    if(rng.rand() <= 0.4) // perturb planet parameters and star mass
+    if(rng.rand() <= 0.7) // perturb planet parameters and star mass
     {
         logH += planets.perturb(rng, false);
-        planets.consolidate_diff();
+        // planets.consolidate_diff();
 
         // star_mass_prior->perturb(star_mass,rng);
 
