@@ -180,6 +180,41 @@ def test_keplerian_gaia():
     )
 
 
+@pytest.mark.parametrize("wdot", [0.0, -5000.0, 100.0, 5000.0])
+def test_period_correction(wdot):
+    from kima import postkepler as pk
+    ARCSEC_YR = np.pi / 180 / 3600 / 365.25  # arcsec/yr -> rad/day
+    P = 25.0
+    expected = P * (1 + wdot * ARCSEC_YR * P / (2 * np.pi))
+    assert pk.period_correction(P, wdot) == pytest.approx(expected, rel=1e-14)
+
+
+# --- a0fromK / Kfroma0 ------------------------------------------------------
+
+def test_a0fromK_earth_sun_reflex():
+    from kima import postkepler as pk
+    # P = 1 yr, i = 90 deg, plx = 1000 mas, K = 2*pi*(1 AU * m_earth/M) / yr
+    DAY = 86400.0
+    a_star_au = 3.0e-6
+    K = 2 * np.pi * a_star_au * 149597870700 / (365.25 * DAY)
+    assert pk.a0fromK(365.25, K, 0.0, 0.0, 1000.0) == pytest.approx(1000.0 * a_star_au, rel=1e-12)
+
+
+@pytest.mark.parametrize("ecc", [0.0, 0.5, 0.9])
+@pytest.mark.parametrize("cosi", [-0.7, 0.0, 0.7])
+def test_a0_K_round_trip(ecc, cosi):
+    from kima import postkepler as pk
+    P, K, plx = 420.0, 1234.0, 25.0
+    a0 = pk.a0fromK(P, K, ecc, cosi, plx)
+    assert a0 > 0
+    assert pk.Kfroma0(P, a0, ecc, cosi, plx) == pytest.approx(K, rel=1e-12)
+
+
+def test_Kfroma0_zero_period():
+    from kima import postkepler as pk
+    assert pk.Kfroma0(0.0, 1.0, 0.1, 0.2, 10.0) == 0.0
+
+
 @pytest.mark.skip(reason="only for testing")
 def test_speed():
     import perfplot
