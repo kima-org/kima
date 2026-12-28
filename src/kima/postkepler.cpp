@@ -8,6 +8,7 @@ constexpr double Msun = 1.988409870698051e30; // kg
 constexpr double days = 24 * 3600;            // s
 constexpr double AU = 149597870700.0;         // m
 constexpr double sectoyr = 365.25 * days;
+constexpr double mjupiter_per_msun = 1047.5655;
 
 namespace postKep
 {
@@ -42,55 +43,78 @@ namespace postKep
         return semiamp(M0, M1, P, ecc) - K;
     }
 
+    // Derivative of the RV semi-amplitude with respect to the companion mass
     inline double f_dash_M(double K, double M0, double M1, double P, double ecc)
     {
-        // given M0 and M1 in solar mass and P in days, returns in m/s
-        double MjMs = 1047.5655;
-        double m1 = M1 * MjMs;  // in jupiter mass
-        double m01 = (M0 + M1); // in solar mass
-
-        double f_dash_1 = 28.4329 * pow((1 - ecc*ecc), -0.5) * MjMs * pow(m01, -2.0 / 3) * pow(P / 365.25, -1.0 / 3);
-        double f_dash_2 = -2 * 28.4329 * pow((1 - ecc*ecc), -0.5) * m1 * pow(m01, -5.0 / 3) * pow(P / 365.25, -1.0 / 3) / 3;
-
-        return f_dash_1 - f_dash_2;
+        const double total_mass = M0 + M1;
+        const double scale = 28.4329 * pow(1 - ecc*ecc, -0.5) * pow(P / 365.25, -1.0 / 3);
+        return scale * mjupiter_per_msun * pow(total_mass, -5.0 / 3) * (M0 + M1 / 3);
     }
 
+    // Infer the secondary RV amplitude by solving for its mass
     inline double get_K2_v2(double K1, double M, double P, double ecc, double Kprec)
     {
-        double M_est = (K1 / 28.4329) * pow((1 - ecc*ecc), 0.5) * pow(M, 2.0 / 3) * pow((P / 365.25), 1.0 / 3) / 1047.5655;
-        double k = semiamp(M, M_est, P, ecc);
-        while (abs(k - K1) > Kprec)
-        {
-            M_est = M_est - f_M(K1, M, M_est, P, ecc) / f_dash_M(K1, M, M_est, P, ecc);
-            k = semiamp(M, M_est, P, ecc);
+        if (!(K1 > 0.0) || !(M > 0.0) || !(P > 0.0) ||
+            !(ecc >= 0.0 && ecc < 1.0) || !(Kprec > 0.0)) {
+            throw std::invalid_argument("Invalid parameters in get_K2_v2");
         }
-        double K2 = K1 * M / M_est;
 
-        return K2;
+        double lower = 0.0;
+        double upper = std::max(1e-12, (K1 / 28.4329)
+            * sqrt(1.0 - ecc * ecc) * pow(M, 2.0 / 3.0)
+            * pow(P / 365.25, 1.0 / 3.0) / mjupiter_per_msun * 2.0);
+
+        // Establish a bracket before using safeguarded Newton iterations
+        for (int i = 0; i < 100 && semiamp(M, upper, P, ecc) < K1; ++i) {
+            upper *= 2.0;
+        }
+        if (!std::isfinite(upper) || semiamp(M, upper, P, ecc) < K1) {
+            throw std::runtime_error("Could not bracket the secondary mass");
+        }
+
+        double mass2 = 0.5 * (lower + upper);
+        for (int i = 0; i < 100; ++i) {
+            const double residual = semiamp(M, mass2, P, ecc) - K1;
+            if (std::abs(residual) <= Kprec) {
+                return K1 * M / mass2;
+            }
+
+            if (residual > 0.0) upper = mass2;
+            else lower = mass2;
+
+            const double derivative = f_dash_M(K1, M, mass2, P, ecc);
+            double candidate = mass2 - residual / derivative;
+            if (!std::isfinite(candidate) || candidate <= lower || candidate >= upper) {
+                candidate = 0.5 * (lower + upper);
+            }
+            mass2 = candidate;
+        }
+        throw std::runtime_error("Secondary-mass solver did not converge");
     }
 
+    // Bisection alternative; returns the inferred secondary RV amplitude
     inline double get_K2_v1(double K1, double M, double P, double ecc)
     {
-        double M_est = (K1 / 28.4329) * pow((1 - ecc*ecc), 0.5) * pow(M, 2.0 / 3) * pow((P / 365.25), 1.0 / 3) / 1047.5655;
-        double a = M_est/3;
-        double b = M_est*3;
-        double c = (a+b)/2;
-        double eps = semiamp(M, b, P, ecc) - semiamp(M, a, P, ecc);
-
-        while (abs(eps) > 50) {
-            c = (b + a) / 2;
-            double x = K1 - semiamp(M, c, P, ecc);
-            if (x < 0) {
-                b = c;
-            } else {
-                a = c;
-            }
-            eps = semiamp(M, b, P, ecc) - semiamp(M, a, P, ecc);
+        if (!(K1 > 0.0) || !(M > 0.0) || !(P > 0.0) || !(ecc >= 0.0 && ecc < 1.0)) {
+            throw std::invalid_argument("Invalid parameters in get_K2_v1");
         }
-        double M2 = c;
-        double K2 = K1 * M / M_est;
 
-        return K2;
+        double lower = 0.0;
+        double upper = (K1 / 28.4329) * std::sqrt(1.0 - ecc * ecc)
+                     * std::pow(M, 2.0 / 3.0) * std::pow(P / 365.25, 1.0 / 3.0)
+                     / mjupiter_per_msun;
+        upper = std::max(upper, 1e-12);
+        while (semiamp(M, upper, P, ecc) < K1) upper *= 2.0;
+
+        double mass2 = 0.5 * upper;
+        for (int i = 0; i < 200; ++i) {
+            mass2 = 0.5 * (lower + upper);
+            const double residual = semiamp(M, mass2, P, ecc) - K1;
+            if (std::abs(residual) <= 50.0) return K1 * M / mass2;
+            if (residual > 0.0) upper = mass2;
+            else lower = mass2;
+        }
+        throw std::runtime_error("Bisection secondary-mass solver did not converge");
     }
 
     // Light-travel-time contribution to the radial velocity [m/s]
@@ -127,47 +151,43 @@ namespace postKep
         return 1184*M2/(M1*(M1+M2))*pow(R1,4.0)*pow(P,-3.0)*sini_2 * 2*(sinf*cos(phi_0) - sin(phi_0)*cosf)*(cosf*cos(phi_0) + sinf*sin(phi_0));
     }
     
+    // Apply relativistic and tidal RV terms using an already determined
+    // companion mass
+    inline double post_Newtonian_cached(
+        double K1, double K2, double sinf, double cosf, double ecc, double w, 
+        double P, double cosi, double M1, double M2, double R1, 
+        bool GR, bool Tid)
+    {
+        double correction = 0.0;
+        if (Tid) {
+            if (R1 < 0.01) R1 = std::pow(M1, 0.8);
+            correction += v_tide(R1, M1, M2, P, sinf, cosf, w, cosi);
+        }
+        if (GR) {
+            correction += light_travel_time(K1, sinf, cosf, w, ecc)
+                        + transverse_doppler(K1, sinf, cosf, ecc, cosi)
+                        + gravitational_redshift(K1, K2, sinf, cosf, ecc, cosi);
+        }
+        return correction;
+    }
+
+    // Calculate single-lined post-Keplerian corrections; infer M2 if it is unspecified
     double post_Newtonian(
         double K1, double sinf, double cosf, double ecc, double w, double P, 
         double cosi, double M1, double M2, double R1, bool GR, bool Tid, double Kprec)
     {
-        double K2;
-        double v = 0.0;
-        //if M2 is specified use it, if not, numerically calculate it
-        if (GR || Tid)
-        {
-            if (M2 > 0.01)
-            {
-                K2 = K1 * M1 / M2;
-            }
-            else
-            {
-                K2 = get_K2_v2(K1, M1, P, ecc, Kprec);
-                M2 = K1 * M1 / K2;
-            }
-        }
-        if (Tid)
-        {
-            if (R1 < 0.01)
-            {
-                R1 = pow(M1, 0.8);
-            }
-            double delta_v_tide = v_tide(R1, M1, M2, P, sinf, cosf, w, cosi);
-            v = v + delta_v_tide;
-        }
-        if (GR)
-        {
-            double delta_LT = light_travel_time(K1, sinf, cosf, w, ecc);
-            double delta_TD = transverse_doppler(K1, sinf, cosf, ecc, cosi);
-            double delta_GR = gravitational_redshift(K1, K2, sinf, cosf, ecc, cosi);
-            v = v + delta_LT + delta_TD + delta_GR;
-        }
-        
-        return v;
+        if (!GR && !Tid) return 0.0;
+        const double K2 = (M2 > 0.01) ? K1 * M1 / M2
+                                      : get_K2_v2(K1, M1, P, ecc, Kprec);
+        if (M2 <= 0.01) 
+            M2 = K1 * M1 / K2;
+
+        return post_Newtonian_cached(K1, K2, sinf, cosf, ecc, w, P, cosi,
+                                     M1, M2, R1, GR, Tid);
     }
 
     std::tuple<double, double> post_Newtonian_sb2(
-        double K1, double K2, double sinf, double cosf, double ecc, double w, 
+        double K1, double K2, double sinf, double cosf, double ecc, double w,
         double P, double cosi, double q, double R1, double R2, bool GR, bool Tid)
     {
 
@@ -187,24 +207,23 @@ namespace postKep
             {
                 R2 = pow(M2,0.8);
             }
-            double delta_v_tide1 = v_tide(R1,M1,M2,P,sinf,cosf,w,cosi);
+            double delta_v_tide1 = v_tide(R1, M1, M2, P, sinf, cosf, w, cosi);
             v1 = v1 + delta_v_tide1;
-            double delta_v_tide2 = v_tide(R2,M2,M1,P,sinf,cosf,w-M_PI,cosi);
+            double delta_v_tide2 = v_tide(R2, M2, M1, P, sinf, cosf, w - M_PI, cosi);
             v2 = v2 + delta_v_tide2;
         }
         if (GR)
         {
-            double delta_LT = light_travel_time(K1, sinf,cosf, w, ecc);
-            double delta_TD = transverse_doppler(K1, sinf,cosf, ecc,cosi);
-            double delta_GR = gravitational_redshift(K1, K2, sinf,cosf, ecc,cosi);
+            double delta_LT = light_travel_time(K1, sinf, cosf, w, ecc);
+            double delta_TD = transverse_doppler(K1, sinf, cosf, ecc, cosi);
+            double delta_GR = gravitational_redshift(K1, K2, sinf, cosf, ecc, cosi);
             v1 = v1 + delta_LT + delta_TD + delta_GR;
-            
-            double delta_LT2 = light_travel_time(K2, sinf,cosf, w - M_PI, ecc);
-            double delta_TD2 = transverse_doppler(K2, sinf,cosf, ecc,cosi);
-            double delta_GR2 = gravitational_redshift(K2, K1, sinf,cosf, ecc,cosi);
+
+            double delta_LT2 = light_travel_time(K2, sinf, cosf, w - M_PI, ecc);
+            double delta_TD2 = transverse_doppler(K2, sinf, cosf, ecc, cosi);
+            double delta_GR2 = gravitational_redshift(K2, K1, sinf, cosf, ecc, cosi);
             v2 = v2 + delta_LT2 + delta_TD2 + delta_GR2;
         }
-        
     
         return { v1, v2 };
     }
@@ -220,18 +239,26 @@ namespace postKep
         std::vector<double> rv(t.size());
         
         
-        // mean motion, once per orbit
-        double n = 2. * M_PI / P;
+        // mean motion and time of periastron, once per orbit
+        const double n = TWO_PI / P;
+        const double Tp = M0_epoch - P * M0 / TWO_PI;
+
+        double K2 = 0.0;
+        double M2_eff = M2;
+        if (GR || Tid) {
+            K2 = (M2_eff > 0.01) ? K * M1 / M2_eff
+                                 : get_K2_v2(K, M1, P, ecc, Kprec);
+            if (M2_eff <= 0.01) 
+                M2_eff = K * M1 / K2;
+        }
 
         // brandt solver calculations, once per orbit
         double bounds[13];
         double EA_tab[6 * 13];
         brandt::get_bounds(bounds, EA_tab, ecc);
 
-        // std::cout << std::endl;
         for (size_t i = 0; i < t.size(); i++)
         {
-            double Tp = M0_epoch-(P*M0)/(TWO_PI);
             double w_t = change_omega(w, wdot, t[i], Tp);
             // sin and cos of argument of periastron
             double sinw, cosw;
@@ -243,9 +270,12 @@ namespace postKep
             brandt::to_f(ecc, 1-ecc, &sinEf, &cosEf);
             
             double vrad = K * (cosw * (cosEf + ecc) - sinw * sinEf);
-                
-            double v_correction = postKep::post_Newtonian(K, sinEf,cosEf, ecc, w_t, P, cosi, M1, M2, R1, GR, Tid, Kprec);
-            
+
+            const double v_correction = (GR || Tid)
+                ? postKep::post_Newtonian_cached(K, K2, sinEf, cosEf, ecc, w_t, P, cosi,
+                                                 M1, M2_eff, R1, GR, Tid)
+                : 0.0;
+
             rv[i] = vrad + v_correction;
       }
 
@@ -264,17 +294,16 @@ namespace postKep
         
         
         // mean motion, once per orbit
-        double n = 2. * M_PI / P;
+        const double n = 2. * M_PI / P;
+        const double Tp = M0_epoch - P * M0 / TWO_PI;
 
         // brandt solver calculations, once per orbit
         double bounds[13];
         double EA_tab[6 * 13];
         brandt::get_bounds(bounds, EA_tab, ecc);
 
-        // std::cout << std::endl;
         for (size_t i = 0; i < t.size(); i++)
         {
-            double Tp = M0_epoch-(P*M0)/(TWO_PI);
             double w_t = change_omega(w, wdot, t[i], Tp);
             // sin and cos of argument of periastron
             double sinw, cosw;
@@ -284,13 +313,12 @@ namespace postKep
             double M = n * (t[i] - M0_epoch) + M0;
             brandt::solver_fixed_ecc(bounds, EA_tab, M, ecc, &sinEf, &cosEf);
             brandt::to_f(ecc, 1-ecc, &sinEf, &cosEf);
-            
+
             double vrad1 = K * (cosw * (cosEf + ecc) - sinw * sinEf);
             double vrad2 = K/q * (-cosw * (cosEf + ecc) + sinw * sinEf);
-            
-            
-            auto [v_correction1,v_correction2] = postKep::post_Newtonian_sb2(K, K/q, sinEf,cosEf, ecc, w_t, P, cosi, q, R1, R2, GR, Tid);
-           
+
+            auto [v_correction1, v_correction2] = postKep::post_Newtonian_sb2(K, K / q, sinEf, cosEf, ecc, w_t, P, cosi, q, R1, R2, GR, Tid);
+
             rv1[i] = vrad1 + v_correction1;
             rv2[i] = vrad2 + v_correction2;
       }
