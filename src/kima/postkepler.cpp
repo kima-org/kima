@@ -127,7 +127,9 @@ namespace postKep
         return 1184*M2/(M1*(M1+M2))*pow(R1,4.0)*pow(P,-3.0)*sini_2 * 2*(sinf*cos(phi_0) - sin(phi_0)*cosf)*(cosf*cos(phi_0) + sinf*sin(phi_0));
     }
     
-    double post_Newtonian(double K1, double sinf, double cosf, double ecc, double w, double P, double cosi, double M1, double M2, double R1, bool GR, bool Tid, double Kprec)
+    double post_Newtonian(
+        double K1, double sinf, double cosf, double ecc, double w, double P, 
+        double cosi, double M1, double M2, double R1, bool GR, bool Tid, double Kprec)
     {
         double K2;
         double v = 0.0;
@@ -136,36 +138,37 @@ namespace postKep
         {
             if (M2 > 0.01)
             {
-                K2 = K1*M1/M2;
+                K2 = K1 * M1 / M2;
             }
             else
             {
-                K2 = get_K2_v2(K1, M1, P, ecc, Kprec); 
-                M2 = K1*M1/K2;
+                K2 = get_K2_v2(K1, M1, P, ecc, Kprec);
+                M2 = K1 * M1 / K2;
             }
         }
         if (Tid)
         {
-            if (R1 <0.01)
+            if (R1 < 0.01)
             {
-                R1 = pow(M1,0.8);
+                R1 = pow(M1, 0.8);
             }
-            double delta_v_tide = v_tide(R1,M1,M2,P,sinf,cosf,w,cosi);
+            double delta_v_tide = v_tide(R1, M1, M2, P, sinf, cosf, w, cosi);
             v = v + delta_v_tide;
         }
         if (GR)
         {
-            double delta_LT = light_travel_time(K1, sinf,cosf, w, ecc);
-            double delta_TD = transverse_doppler(K1, sinf,cosf, ecc,cosi);
-            double delta_GR = gravitational_redshift(K1, K2, sinf,cosf, ecc,cosi);
+            double delta_LT = light_travel_time(K1, sinf, cosf, w, ecc);
+            double delta_TD = transverse_doppler(K1, sinf, cosf, ecc, cosi);
+            double delta_GR = gravitational_redshift(K1, K2, sinf, cosf, ecc, cosi);
             v = v + delta_LT + delta_TD + delta_GR;
         }
         
-    
         return v;
     }
-    
-    std::tuple <double,double> post_Newtonian_sb2(double K1,double K2, double sinf, double cosf, double ecc, double w, double P, double cosi, double q, double R1, double R2, bool GR, bool Tid)
+
+    std::tuple<double, double> post_Newtonian_sb2(
+        double K1, double K2, double sinf, double cosf, double ecc, double w, 
+        double P, double cosi, double q, double R1, double R2, bool GR, bool Tid)
     {
 
         double v1 = 0.0;
