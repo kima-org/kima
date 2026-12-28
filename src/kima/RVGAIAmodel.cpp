@@ -742,7 +742,7 @@ double RVGAIAmodel::perturb(RNG& rng)
 
     if(rng.rand() <= 0.4) // perturb planet parameters and star mass
     {
-        logH += planets.perturb(rng);
+        logH += planets.perturb(rng, false);
         planets.consolidate_diff();
 
         // star_mass_prior->perturb(star_mass,rng);
