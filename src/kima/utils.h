@@ -3,9 +3,22 @@
 #include <ctime>
 #include <mutex>
 #include <cmath>
+#include <vector>
 #include <memory>       // std::shared_ptr
 #include <algorithm>    // std::min, std::max
+#include <numeric>      // std::iota
 
+// std::vector<size_t> argsort(const std::vector<double> &array)
+// {
+//     std::vector<size_t> indices(array.size());
+//     iota(indices.begin(), indices.end(), 0);
+//     sort(indices.begin(), indices.end(),
+//          [&array](size_t left, size_t right) -> bool {
+//             // sort indices according to corresponding array element
+//             return array[left] < array[right];
+//          });
+//     return indices;
+// }
 
 inline bool approx_equal(double x, double y, double reltol = 1e-6)
 {
