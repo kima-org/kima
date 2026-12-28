@@ -754,21 +754,21 @@ double RVGAIAmodel::perturb(RNG& rng)
     else if(rng.rand() <= 0.4) // perturb jitter(s) + known_object
     {
         
-        J_GAIA_prior->perturb(jitter_GAIA, rng);
+        logH += J_GAIA_prior->perturb(jitter_GAIA, rng);
         if(RV_data._multi)
         {
             for(int i=0; i<jitters.size(); i++)
-                J_RV_prior->perturb(jitters[i], rng);
+                logH += J_RV_prior->perturb(jitters[i], rng);
         }
         else
         {
-            J_RV_prior->perturb(jitter_RV, rng);
+            logH += J_RV_prior->perturb(jitter_RV, rng);
         }
         
         if (studentt)
         {
-            nu_GAIA_prior->perturb(nu_GAIA, rng);
-            nu_RV_prior->perturb(nu_RV, rng);
+            logH += nu_GAIA_prior->perturb(nu_GAIA, rng);
+            logH += nu_RV_prior->perturb(nu_RV, rng);
         }
 
 
@@ -777,13 +777,13 @@ double RVGAIAmodel::perturb(RNG& rng)
             remove_known_object();
 
             for (int i=0; i<n_known_object; i++){
-                KO_Pprior[i]->perturb(KO_P[i], rng);
-                KO_aprior[i]->perturb(KO_a[i], rng);
-                KO_eprior[i]->perturb(KO_e[i], rng);
-                KO_phiprior[i]->perturb(KO_phi[i], rng);
-                KO_wprior[i]->perturb(KO_w[i], rng);
-                KO_cosiprior[i]->perturb(KO_cosi[i], rng);
-                KO_Wprior[i]->perturb(KO_W[i], rng);
+                logH += KO_Pprior[i]->perturb(KO_P[i], rng);
+                logH += KO_aprior[i]->perturb(KO_a[i], rng);
+                logH += KO_eprior[i]->perturb(KO_e[i], rng);
+                logH += KO_phiprior[i]->perturb(KO_phi[i], rng);
+                logH += KO_wprior[i]->perturb(KO_w[i], rng);
+                logH += KO_cosiprior[i]->perturb(KO_cosi[i], rng);
+                logH += KO_Wprior[i]->perturb(KO_W[i], rng);
             }
 
             // get_interior_masses();
@@ -815,8 +815,8 @@ double RVGAIAmodel::perturb(RNG& rng)
                 for(size_t i=0; i<mu_GAIA.size(); i++){
                     mu_GAIA[i] -= Ak[j] * cos((j*2 + 3)*(GAIA_data.psi[i] - thetak[j]));
                 }
-                Ak_prior[j]->perturb(Ak[j], rng);
-                thetak_prior[j]->perturb(thetak[j], rng);
+                logH += Ak_prior[j]->perturb(Ak[j], rng);
+                logH += thetak_prior[j]->perturb(thetak[j], rng);
                 for(size_t i=0; i<mu_GAIA.size(); i++){
                     mu_GAIA[i] += Ak[j] * cos((j*2 + 3)*(GAIA_data.psi[i] - thetak[j]));
                 }
@@ -840,13 +840,13 @@ double RVGAIAmodel::perturb(RNG& rng)
 
         // propose new parameters
         if (!marginalise_baseline) {
-            da_prior->perturb(da, rng);
-            dd_prior->perturb(dd, rng);
-            mua_prior->perturb(mua, rng);
-            mud_prior->perturb(mud, rng);
+            logH += da_prior->perturb(da, rng);
+            logH += dd_prior->perturb(dd, rng);
+            logH += mua_prior->perturb(mua, rng);
+            logH += mud_prior->perturb(mud, rng);
             if (acceleration){
-                accela_prior->perturb(accela, rng);
-                acceld_prior->perturb(acceld, rng);
+                logH += accela_prior->perturb(accela, rng);
+                logH += acceld_prior->perturb(acceld, rng);
                 if (jerk){
                     jerka_prior->perturb(jerka, rng);
                     jerkd_prior->perturb(jerkd, rng);
@@ -888,29 +888,30 @@ double RVGAIAmodel::perturb(RNG& rng)
                 }
             }
         }
+        logH += plx_prior->perturb(plx, rng);
         
         // propose new vsys
         if (!marginalise_C)
-            Cprior->perturb(background, rng);
+            logH += Cprior->perturb(background, rng);
 
         // propose new instrument offsets
         if (RV_data._multi){
             for(unsigned j=0; j<offsets.size(); j++){
-                individual_offset_prior[j]->perturb(offsets[j], rng);
+                logH += individual_offset_prior[j]->perturb(offsets[j], rng);
             }
         }
 
         // propose new slope
         if(trend) {
-            if (degree >= 1) slope_prior->perturb(slope, rng);
-            if (degree >= 2) quadr_prior->perturb(quadr, rng);
-            if (degree == 3) cubic_prior->perturb(cubic, rng);
+            if (degree >= 1) logH += slope_prior->perturb(slope, rng);
+            if (degree >= 2) logH += quadr_prior->perturb(quadr, rng);
+            if (degree == 3) logH += cubic_prior->perturb(cubic, rng);
         }
 
         // propose new indicator correlations
         if(indicator_correlations){
             for(size_t j = 0; j < RV_data.number_indicators; j++){
-                betaprior->perturb(betas[j], rng);
+                logH += betaprior->perturb(betas[j], rng);
             }
         }
         
