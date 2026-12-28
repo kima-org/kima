@@ -185,7 +185,7 @@ class RVGAIAConditionalPrior:public DNest4::ConditionalPrior
      public:
         RVGAIAConditionalPrior();
 
-        void set_default_priors(const GAIAdata&, RVdata&);
+        void set_default_priors(const GAIAdata&, const RVdata&);
         
         // priors for all planet parameters
         using distribution = std::shared_ptr<DNest4::ContinuousDistribution>;
@@ -197,7 +197,7 @@ class RVGAIAConditionalPrior:public DNest4::ConditionalPrior
         /// Prior for the phases (maybe do T0s instead?).
         distribution phiprior;
         /// Prior for the RV semi-amplitude.
-        distribution aprior;
+        distribution Kprior;
         /// Prior for the arguments of periastron.
         distribution wprior;
         /// Prior for cos of the inclination.

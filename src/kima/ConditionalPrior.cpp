@@ -374,34 +374,24 @@ void GAIAConditionalPrior::print(std::ostream& out) const //needed?
 /*****************************************************************************/
 // RVGAIAConditionalPrior
 
-RVGAIAConditionalPrior::RVGAIAConditionalPrior()
-{
-    if (!Pprior)
-        Pprior = make_shared<LogUniform>(10., 1e4);
-    if (!eprior)
-        eprior = make_shared<Uniform>(0, 1);
-    if (!phiprior)
-        phiprior = make_shared<Uniform>(0, 2*M_PI);
-    if (!aprior)
-        aprior = make_shared<ModifiedLogUniform>(0.01, 10);
-    if (!wprior)
-        wprior = make_shared<Uniform>(0, 2*M_PI);
-    if (!cosiprior)
-        cosiprior = make_shared<Uniform>(-1, 1);
-    if (!Wprior)
-        Wprior = make_shared<Uniform>(0, 2*M_PI);
-    
-}
+RVGAIAConditionalPrior::RVGAIAConditionalPrior() {}
 
-void RVGAIAConditionalPrior::set_default_priors(const GAIAdata &GAIA_data, RVdata &RV_data)
+void RVGAIAConditionalPrior::set_default_priors(const GAIAdata &GAIA_data, const RVdata &RV_data)
 {
+    auto defaults = DefaultPriors(RV_data, false);
     double tmin1, tmin2, tmax1, tmax2;
     tmin1 = RV_data.get_t_min();
     tmax1 = RV_data.get_t_max();
     tmin2 = GAIA_data.get_t_min();
     tmax2 = GAIA_data.get_t_max();
-    double tspan = max(tmax1,tmax2) - min(tmin1,tmin2);
+    double tspan = max(tmax1, tmax2) - min(tmin1, tmin2);
     if (!Pprior) Pprior = make_shared<LogUniform>(1.0, max(1.1, tspan));
+    if (!phiprior) phiprior = defaults.get("phiprior");
+    if (!eprior) eprior = defaults.get("eprior");
+    if (!Kprior) Kprior = defaults.get("Kprior");
+    if (!wprior) wprior = defaults.get("wprior");
+    if (!cosiprior) cosiprior = make_shared<Uniform>(-1, 1);
+    if (!Wprior) Wprior = make_shared<UniformAngle>();
 }
 
 void RVGAIAConditionalPrior::from_prior(RNG& rng)//needed?
@@ -420,7 +410,7 @@ double RVGAIAConditionalPrior::log_pdf(const std::vector<double>& vec) const
     return Pprior->log_pdf(vec[0]) + 
             phiprior->log_pdf(vec[1]) + 
             eprior->log_pdf(vec[2]) + 
-            aprior->log_pdf(vec[3]) + 
+            Kprior->log_pdf(vec[3]) + 
             wprior->log_pdf(vec[4]) +
             cosiprior->log_pdf(vec[5]) + 
             Wprior->log_pdf(vec[6]);
@@ -433,7 +423,7 @@ void RVGAIAConditionalPrior::from_uniform(std::vector<double>& vec) const
     vec[0] = Pprior->cdf_inverse(vec[0]);
     vec[1] = phiprior->cdf_inverse(vec[1]);
     vec[2] = eprior->cdf_inverse(vec[2]);
-    vec[3] = aprior->cdf_inverse(vec[3]);
+    vec[3] = Kprior->cdf_inverse(vec[3]);
     vec[4] = wprior->cdf_inverse(vec[4]);
     vec[5] = cosiprior->cdf_inverse(vec[5]);
     vec[6] = Wprior->cdf_inverse(vec[6]);
@@ -445,7 +435,7 @@ void RVGAIAConditionalPrior::to_uniform(std::vector<double>& vec) const
     vec[0] = Pprior->cdf(vec[0]);
     vec[1] = phiprior->cdf(vec[1]);
     vec[2] = eprior->cdf(vec[2]);
-    vec[3] = aprior->cdf(vec[3]);
+    vec[3] = Kprior->cdf(vec[3]);
     vec[4] = wprior->cdf(vec[4]);
     vec[5] = cosiprior->cdf(vec[5]);
     vec[6] = Wprior->cdf(vec[6]);
