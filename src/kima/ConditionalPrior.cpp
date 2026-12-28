@@ -882,10 +882,10 @@ void bind_RVGAIAConditionalPrior(nb::module_ &m) {
             [](RVGAIAConditionalPrior &c) { return c.eprior; },
             [](RVGAIAConditionalPrior &c, distribution &d) { c.eprior = d; },
             "Prior for the orbital eccentricity(ies)")
-        .def_prop_rw("aprior",
-            [](RVGAIAConditionalPrior &c) { return c.aprior; },
-            [](RVGAIAConditionalPrior &c, distribution &d) { c.aprior = d; },
-            "Prior for the angular photocentre semi-major axis(es) (mas)")
+        .def_prop_rw("Kprior",
+            [](RVGAIAConditionalPrior &c) { return c.Kprior; },
+            [](RVGAIAConditionalPrior &c, distribution &d) { c.Kprior = d; },
+            "Prior for the semi-amplitude(s)")
         .def_prop_rw("wprior",
             [](RVGAIAConditionalPrior &c) { return c.wprior; },
             [](RVGAIAConditionalPrior &c, distribution &d) { c.wprior = d; },
