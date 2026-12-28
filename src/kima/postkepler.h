@@ -23,9 +23,9 @@ namespace postKep
     inline double light_travel_time(double K1, double sinf, double cosf, double w, double ecc);
     inline double transverse_doppler(double K1, double sinf, double cosf, double ecc, double cosi);
     inline double gravitational_redshift(double K1, double K2, double sinf, double cosf, double ecc, double cosi);
-    inline double v_tide(double R1, double M1, double M2, double P, double sinf, double cosf, double w);
-    double post_Newtonian(double K1, double sinf, double cosf, double ecc, double w, double P, double M1, double M2, double R1, bool GR, bool Tid, double Kprec);
-    double post_Newtonian_sb2(double K1, double K2, double sinf, double cosf, double ecc, double w, double P, double q, double R1, double R2, bool GR, bool Tid);
+    inline double v_tide(double R1, double M1, double M2, double P, double sinf, double cosf, double w, double cosi);
+    double post_Newtonian(double K1, double sinf, double cosf, double ecc, double w, double P, double cosi, double M1, double M2, double R1, bool GR, bool Tid, double Kprec);
+    double post_Newtonian_sb2(double K1, double K2, double sinf, double cosf, double ecc, double w, double P, double cosi, double q, double R1, double R2, bool GR, bool Tid);
     
     std::vector<double> keplerian_prec(const std::vector<double> &t, const double &P,
                                   const double &K, const double &ecc,
