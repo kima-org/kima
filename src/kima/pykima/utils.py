@@ -741,7 +741,8 @@ def get_gaussian_priors_individual_offsets(data, use_ptp=True, use_std=False, us
             raise ValueError('either `use_ptp` or `use_std` should be True')
     return [Gaussian(loc, scale) for loc, scale in loc_scale[::-1]]
 
-def get_gaussian_prior_astrometric_baseline(data, sig_d=0.5, sig_mu=0.1, sig_plx=0.1):
+def get_gaussian_prior_astrometric_baseline(data, sig_d=0.5, sig_mu=0.1, sig_plx=0.1,
+                                            return_residuals=False):
     """
     Get informative Gaussian priors for the five parameters of the astrometric
     baseline model (positions, proper motions, parallax) using the data.
@@ -755,6 +756,8 @@ def get_gaussian_prior_astrometric_baseline(data, sig_d=0.5, sig_mu=0.1, sig_plx
             The standard deviation of the proper motion priors, in mas/yr.
         sig_plx (float, optional):
             The standard deviation of the parallax prior, in mas.
+        return_residuals (bool, optional):
+            Whether to also return the residuals from the baseline model fit
     Returns:
         priors (list[kima.distributions.Gaussian]):
             Gaussian priors for the five parameters of the astrometric baseline
@@ -770,18 +773,24 @@ def get_gaussian_prior_astrometric_baseline(data, sig_d=0.5, sig_mu=0.1, sig_plx
     """
     from kima.distributions import Gaussian
     t = (np.array(data.t) - data.M0_epoch) / 365.25
-    X = np.c_[np.sin(data.psi), np.cos(data.psi), t * np.sin(data.psi), t * np.cos(data.psi), data.pf]
-    da, dd, mua, mud, plx = np.linalg.lstsq(X, data.w)[0]
+    w = np.array(data.w)
+    s, c = np.sin(data.psi), np.cos(data.psi)
+    X = np.c_[s, c, t*s, t*c, data.pf]
+    da, dd, mua, mud, plx = coef = np.linalg.lstsq(X, w)[0]
+    resid = w - X @ coef
 
     da_prior = Gaussian(da, sig_d)
     dd_prior = Gaussian(dd, sig_d)
     mua_prior = Gaussian(mua, sig_mu)
     mud_prior = Gaussian(mud, sig_mu)
     parallax_prior = Gaussian(plx, sig_plx)
+    if return_residuals:
+        return [da_prior, dd_prior, mua_prior, mud_prior, parallax_prior], resid
     return [da_prior, dd_prior, mua_prior, mud_prior, parallax_prior]
 
 
-def set_gaussian_prior_astrometric_baseline(model, data, sig_mu=0.1, sig_plx=0.1):
+def set_gaussian_prior_astrometric_baseline(model, data, sig_mu=0.1, sig_plx=0.1,
+                                            return_residuals=False):
     """
     Set informative Gaussian priors for the five parameters of the astrometric
     baseline model (positions, proper motions, parallax) using the data.
@@ -790,13 +799,17 @@ def set_gaussian_prior_astrometric_baseline(model, data, sig_mu=0.1, sig_plx=0.1
     `dd_prior`, `mua_prior`, `mud_prior`, and `parallax_prior`.
     """
     baseline_priors = get_gaussian_prior_astrometric_baseline(
-        data, sig_mu=sig_mu, sig_plx=sig_plx
+        data, sig_mu=sig_mu, sig_plx=sig_plx, return_residuals=return_residuals
     )
+    if return_residuals:
+        baseline_priors, resid = baseline_priors
+
     priors = ('da_prior', 'dd_prior', 'mua_prior', 'mud_prior', 'parallax_prior')
     print('setting', ', '.join(priors))
     for i, p in enumerate(priors):
         setattr(model, p, baseline_priors[i])
-
+    if return_residuals:
+        return resid
 
 
 def get_prior_from_nss(source_id: int, thiele_innes: bool = True, nss_object=None):
