@@ -746,6 +746,9 @@ class KimaResults:
                 print(f'Loading "sample_info.txt" took {timer.interval:.2f} seconds')
 
             with SimpleTimer() as timer:
+                self.weights = np.atleast_2d(read_big_file('weights.txt'))
+    
+            with SimpleTimer() as timer:
                 self.levels = np.atleast_2d(read_big_file('levels.txt'))
             if self._debug:
                 print(f'Loading "levels.txt" took {timer.interval:.2f} seconds')
