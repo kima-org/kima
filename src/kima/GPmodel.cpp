@@ -136,6 +136,9 @@ void GPmodel::setPriors()  // BUG: should be done by only one thread!
     }
 
     /* GP parameters */
+    if (kernel != qp && kernel != per && !std::is_sorted(data.t.begin(), data.t.end()))
+        throw std::runtime_error("kima: GPmodel: the S+LEAF kernels need sorted observation times");
+
     switch (kernel)
     {
     case qp:

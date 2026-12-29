@@ -8,6 +8,9 @@ const double halflog2pi = 0.5*log(2.*M_PI);
 
 void SPLEAFmodel::initialize_from_data(RVdata& data)
 {
+    if (!std::is_sorted(data.t.begin(), data.t.end()))
+        throw std::runtime_error("kima: SPLEAFmodel: the observation times must be sorted");
+
     // if (data.number_instruments > 1) {
     //     std::string msg = "SPLEAFmodel currently only supports one instrument";
     //     throw std::runtime_error(msg);
@@ -1352,7 +1355,11 @@ NB_MODULE(SPLEAFmodel, m) {
         // 
         .def_prop_rw("kernel",
             [](SPLEAFmodel &m) { return m.kernel; },
-            [](SPLEAFmodel &m, KernelType k) { m.kernel = k; },
+            [](SPLEAFmodel &m, KernelType k) {
+                if (k != spleaf_matern32 && k != spleaf_sho && k != spleaf_mep && k != spleaf_esp)
+                    throw nb::value_error("SPLEAFmodel supports the kernels spleaf_matern32, spleaf_sho, spleaf_mep, and spleaf_esp");
+                m.kernel = k;
+            },
             "GP kernel to use")
 
         // priors
