@@ -281,7 +281,6 @@ void GAIAmodel::from_prior(RNG& rng)
     save_setup();
 
     planets.from_prior(rng);
-    planets.consolidate_diff();
 
     jitter = Jprior->generate(rng);
 
@@ -395,26 +394,37 @@ void GAIAmodel::calculate_mu()
     #endif
 
 
+    // when updating, the removed orbits are subtracted here. consolidate_diff()
+    // cannot be used: it only flips the sign of one parameter, and for the
+    // Thiele-Innes parametrisation the four constants must change sign.
+    vector< pair<const vector<double>*, double> > signed_components;
+    for (const auto& c : components)
+        signed_components.push_back({&c, 1.0});
+    if (update)
+        for (const auto& c : planets.get_removed())
+            signed_components.push_back({&c, -1.0});
+
     double P, a0, phi, ecc, omega, Omega, cosi;
     double A, B, F, G; // X, Y;
-    for (size_t j = 0; j < components.size(); j++)
+    for (const auto& [comp, sign] : signed_components)
     {
-        P = components[j][0];
-        phi = components[j][1];
-        ecc = components[j][2];
+        const auto& c = *comp;
+        P = c[0];
+        phi = c[1];
+        ecc = c[2];
         if(thiele_innes)
         {
-            A = components[j][3];
-            B = components[j][4];
-            F = components[j][5];
-            G = components[j][6];
+            A = c[3];
+            B = c[4];
+            F = c[5];
+            G = c[6];
         }
         else
         {
-            a0 = components[j][3];
-            omega = components[j][4];
-            cosi = components[j][5];
-            Omega = components[j][6];
+            a0 = c[3];
+            omega = c[4];
+            cosi = c[5];
+            Omega = c[6];
 
             double sin_omega, cos_omega;
             sincos(omega, &sin_omega, &cos_omega);
@@ -428,7 +438,7 @@ void GAIAmodel::calculate_mu()
 
         auto wk = brandt::keplerian_gaia(data.t, data.psi, A, B, F, G, ecc, P, phi, data.M0_epoch);
         for (size_t i = 0; i < N; i++)
-            mu[i] += wk[i];
+            mu[i] += sign * wk[i];
     }
 
     #if TIMING
@@ -585,7 +595,6 @@ double GAIAmodel::perturb(RNG& rng)
     if(rng.rand() <= 0.5 && npmax > 0) // perturb planet parameters
     {
         logH += planets.perturb(rng);
-        planets.consolidate_diff();
         calculate_mu();
     }
     else if(rng.rand() <= 0.2 + prob_add || !has_baseline_params) // jitter(s) + KO
