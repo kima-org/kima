@@ -175,7 +175,7 @@ TRANSITConditionalPrior::TRANSITConditionalPrior() {}
 void TRANSITConditionalPrior::set_default_priors(const PHOTdata &data)
 {
     const double tmin = data.get_t_min(), tspan = data.get_timespan();
-    if (!Pprior)   Pprior   = make_shared<LogUniform>(1.0, max(0.2, tspan));
+    if (!Pprior)   Pprior   = make_shared<LogUniform>(1.0, max(1.1, tspan));
     if (!t0prior)  t0prior  = make_shared<Uniform>(tmin, tmin + tspan);
     if (!RPprior)  RPprior  = make_shared<Uniform>(0.0, 0.5);
     if (!aprior)   aprior   = make_shared<LogUniform>(1.1, 100);
