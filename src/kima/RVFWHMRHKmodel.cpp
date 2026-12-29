@@ -599,6 +599,9 @@ void RVFWHMRHKmodel::calculate_C()
         break;
     }
 
+    if (magnetic_cycle_kernel)
+        C += PER(data.t, eta5, eta6, eta7);
+
     if (data._multi)
     {
         for (size_t i = 0; i < data.N(); i++)
@@ -643,6 +646,9 @@ void RVFWHMRHKmodel::calculate_C_fwhm()
         break;
     }
 
+    if (magnetic_cycle_kernel)
+        C_fwhm += PER(data.t, eta5_fw, eta6, eta7);
+
     if (data._multi)
     {
         for (size_t i = 0; i < data.N(); i++)
@@ -686,6 +692,9 @@ void RVFWHMRHKmodel::calculate_C_rhk()
     default:
         break;
     }
+
+    if (magnetic_cycle_kernel)
+        C_rhk += PER(data.t, eta5_rhk, eta6, eta7);
 
     if (data._multi)
     {

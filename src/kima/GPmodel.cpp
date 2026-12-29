@@ -181,6 +181,8 @@ void GPmodel::setPriors()  // BUG: should be done by only one thread!
     }
 
     if (magnetic_cycle_kernel) {
+        if (kernel != qp && kernel != per)
+            throw std::runtime_error("kima: GPmodel: magnetic_cycle_kernel is only supported with the qp and per kernels");
         if (!eta5_prior)
             eta5_prior = make_prior<LogUniform>(0.1, data.get_max_RV_span());
         if (!eta6_prior)
@@ -428,6 +430,9 @@ void GPmodel::calculate_C()
     default:
         break;
     }
+
+    if (magnetic_cycle_kernel)
+        C += PER(data.t, eta5, eta6, eta7);
 
     if (data._multi)
     {
