@@ -635,6 +635,8 @@ class KimaResults:
             self.data.e = np.copy(data.sig)
             self.data.obs = np.copy(data.obsi)
             self.data.N = data.N
+            if self.model is MODELS.RVmodel:
+                self.trend_epoch = data.trend_epoch
 
         # arbitrary units?
         if self.model is MODELS.RVGAIAmodel:
@@ -1067,6 +1069,10 @@ class KimaResults:
         if self.indicator_correlations:
             activity_indicators = setup['data']['indicators'].split(',')
             activity_indicators = list(filter(None, activity_indicators))
+            # names are not available if the data were loaded from arrays
+            n = self._extra_data.shape[0]
+            if len(activity_indicators) != n:
+                activity_indicators = [f'indicator{i + 1}' for i in range(n)]
             self.activity_indicators = activity_indicators
             n_act_ind = len(self.activity_indicators)
             istart = self._current_column
@@ -3302,6 +3308,8 @@ class KimaResults:
         # add the trend, if present
         if include_trend:
             if self.trend:
+                # only the RVmodel uses data.trend_epoch
+                t_trend = getattr(self, 'trend_epoch', self.data.tmiddle)
                 trend_par = sample[self.indices['trend']]
                 # polyval wants coefficients in reverse order, and vsys was already
                 # added so the last coefficient is 0
@@ -3309,7 +3317,7 @@ class KimaResults:
                 if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
                     v[0, :] += np.polyval(trend_par, t - self.data.tmiddle)
                 else:
-                    v += np.polyval(trend_par, t - self.data.tmiddle)
+                    v += np.polyval(trend_par, t - t_trend)
             
             if self.model in (MODELS.RVFWHMmodel, ) and self.trend_fwhm:
                 trend_par = sample[self.indices['trend_fwhm']]
@@ -3322,7 +3330,11 @@ class KimaResults:
             interp_u = np.zeros_like(t)
             for i, (c, ai) in enumerate(zip(betas, self.activity_indicators)):
                 if ai != '':
-                    interp_u += c * np.interp(t, self.data.t, self._extra_data[i])
+                    u = self._extra_data[i]
+                    # these models use mean-subtracted indicators
+                    if self.model in (MODELS.RVmodel, MODELS.ApodizedRVmodel, MODELS.RVHGPMmodel):
+                        u = u - np.nanmean(u)
+                    interp_u += c * np.interp(t, self.data.t, u)
             v += interp_u
 
         return v
