@@ -4143,9 +4143,8 @@ def plot_hgpm(res, pm_data, ncurves=50, normalize=False,
 
     t_ra = np.linspace(pm_data.epoch_ra_hip-1000, pm_data.epoch_ra_gaia+1000, 500)
     t_dec = np.linspace(pm_data.epoch_dec_hip-1000, pm_data.epoch_dec_gaia+1000, 500)
-    t_pm = np.empty((t_ra.size + t_dec.size,), dtype=t_ra.dtype)
-    t_pm[0::2] = t_ra
-    t_pm[1::2] = t_dec
+    # no epochs for the Hipparcos-Gaia mean proper motion
+    t_pm = (t_ra, t_dec, [])
 
     if normalize:
         p = res.maximum_likelihood_sample(printit=False)

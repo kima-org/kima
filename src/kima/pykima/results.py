@@ -3106,7 +3106,7 @@ class KimaResults:
                 ephem1 = sample[self.indices['ephem1']]
                 ephem2 = sample[self.indices['ephem2']]
                 ephem3 = sample[self.indices['ephem3']]
-                v += sample[self.indices['ref_time']] + t + ephem2*(t**2)/ephem1/2 + ephem3*(t**3)/ephem2/6
+                v += sample[self.indices['ref_time']] + t + ephem2*(t**2)/ephem1/2 + ephem3*(t**3)/ephem1/6
             elif self.ephemeris >=2:  
                 ephem1 = sample[self.indices['ephem1']]
                 ephem2 = sample[self.indices['ephem2']]
@@ -3814,7 +3814,8 @@ class KimaResults:
             else:
                 gp_indices = self.indices['GPpars']
             gp_pars = sample[gp_indices].copy()
-            gp_pars[-1] *= 0.5
+            if self.kernel in (GP.KernelType.spleaf_mep, GP.KernelType.spleaf_esp):
+                gp_pars[-1] *= 0.5
             # gp_pars = [1.0, 9.746, 17.95, 0.49]
             # print(gp_pars)
 
@@ -3881,6 +3882,8 @@ class KimaResults:
                 GPpars[-1] /= 2.0
             self.GP.kernel.pars = GPpars
 
+            if derivative:
+                return self.GP.derivative(r, t, return_std=return_std, return_cov=return_cov)
             return self.GP.predict(r, t, return_std=return_std, return_cov=return_cov)
 
     def full_model(self, sample, t=None, **kwargs):
@@ -4353,7 +4356,7 @@ class KimaResults:
                 if printit:
                     if sb2:
                         print(f'{inst} primary: {val:.3f} m/s')
-                        print(f'{inst} secondary: {val:.3f} m/s')
+                        print(f'{inst} secondary: {val2:.3f} m/s')
                     else:
                         print(f'{inst}: {val:.3f} m/s')
                 
@@ -4412,7 +4415,7 @@ class KimaResults:
                 if printit:
                     if sb2:
                         print(f'{inst} primary: {val:.3f} m/s')
-                        print(f'{inst} secondary: {val:.3f} m/s')
+                        print(f'{inst} secondary: {val2:.3f} m/s')
                     else:
                         print(f'{inst}: {val:.3f} m/s')
                 
