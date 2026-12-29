@@ -12,8 +12,8 @@ InverseMoment::InverseMoment(double tau, double kmax) : tau(tau), kmax(kmax)
         throw std::domain_error("InverseMoment distribution must have tau > 0");
     if (kmax <= 0.0)
         throw std::domain_error("InverseMoment distribution must have kmax > 0");
-    // normalization constant
-    _C = cdf(kmax);
+    // log of the normalization constant, for the support [0, kmax]
+    _C = log(0.5 * std::erfc(sqrt(tau) / kmax));
 }
 
 double InverseMoment::cdf(double x) const
@@ -42,7 +42,7 @@ double InverseMoment::log_pdf(double x) const
 {
     if ( (x <= 0.0) || (x > kmax) )
         return -std::numeric_limits<double>::infinity();
-    return 0.5 * log(tau) - log_sqrt_pi - log(x*x) - tau / (x*x);
+    return 0.5 * log(tau) - log_sqrt_pi - log(x*x) - tau / (x*x) - _C;
 }
 
 
