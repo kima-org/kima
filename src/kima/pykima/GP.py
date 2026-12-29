@@ -683,7 +683,7 @@ class GP():
         self.L_ = cholesky(self.K, lower=True)
         self.alpha_ = cho_solve((self.L_, True), y)
 
-        deriv = self.kernel.gradient_wrt_x1(self.t, t).T @ self.alpha_
+        deriv = self.kernel.gradient_wrt_x1(t, self.t) @ self.alpha_
         return deriv
 
         K_trans = self.kernel(t, self.t)
