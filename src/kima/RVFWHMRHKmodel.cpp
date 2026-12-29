@@ -393,18 +393,24 @@ void RVFWHMRHKmodel::from_prior(RNG& rng)
         eta1_rhk = eta1_rhk_prior->generate(rng);
 
         eta3 = eta3_prior->generate(rng); // days
+        eta3_fw = eta3;
+        eta3_rhk = eta3;
         if (!share_eta3) {
             eta3_fw = eta3_fwhm_prior->generate(rng); // days
             eta3_rhk = eta3_rhk_prior->generate(rng); // days
         }
 
         eta2 = eta2_prior->generate(rng); // days
+        eta2_fw = eta2;
+        eta2_rhk = eta2;
         if (!share_eta2) {
             eta2_fw = eta2_fwhm_prior->generate(rng); // days
             eta2_rhk = eta2_rhk_prior->generate(rng); // days
         }
 
         eta4 = eta4_prior->generate(rng);
+        eta4_fw = eta4;
+        eta4_rhk = eta4;
         if (!share_eta4) {
             eta4_fw = eta4_fwhm_prior->generate(rng);
             eta4_rhk = eta4_rhk_prior->generate(rng);
