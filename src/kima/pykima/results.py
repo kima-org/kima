@@ -1441,6 +1441,9 @@ class KimaResults:
         """A list of priors which can be indexed using self.indices"""
         priors = np.full(self.posterior_sample.shape[1], None)
 
+        # some models count the known objects and transiting planets from 0
+        index_from = 0 if {'KO_P0', 'TR_P0'} & set(self._parameters) else self.index_from
+
         for i, par in enumerate(self._parameters):
             if par in ('ndim', 'maxNp', 'staleness'):
                 continue
@@ -1449,8 +1452,17 @@ class KimaResults:
                 priors[i] = self.priors["stellar_jitter_prior"]
                 continue
 
+            if par == 'jitter_slope':
+                priors[i] = self.priors["jitter_slope_prior"]
+                continue
+
             if 'jitter' in par or par == 'extra_sigma':
-                if par == 'jitter_GAIA':
+                if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
+                    # blocks of n_instruments jitters for RV, FWHM (and R'HK)
+                    block = (int(par.replace('jitter', '')) - 1) // self.n_instruments
+                    name = ("Jprior", "Jfwhm_prior", "Jrhk_prior")[block]
+                    priors[i] = self.priors[name]
+                elif par == 'jitter_GAIA':
                     priors[i] = self.priors["J_GAIA_prior"]
                 elif par == 'jitter_RV':
                     priors[i] = self.priors["J_RV_prior"]
@@ -1482,14 +1494,14 @@ class KimaResults:
 
             if 'KO' in par:
                 index = par[-1]
-                prior_name = par.replace(index, f'prior_{int(index) - self.index_from}')
+                prior_name = par.replace(index, f'prior_{int(index) - index_from}')
                 prior_name = prior_name.replace('ecc', 'e')
                 priors[i] = self.priors[prior_name]
                 continue
         
             if 'TR' in par:
                 index = par[-1]
-                prior_name = par.replace(index, f'prior_{int(index) - self.index_from}')
+                prior_name = par.replace(index, f'prior_{int(index) - index_from}')
                 prior_name = prior_name.replace('ecc', 'e')
                 priors[i] = self.priors[prior_name]
                 continue
