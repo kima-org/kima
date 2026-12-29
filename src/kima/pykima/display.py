@@ -3044,6 +3044,9 @@ def phase_plot(res, sample, phase_axs=None, xaxis='mean anomaly',
     jitters = sample[res.indices['jitter']]
     if res.model is MODELS.RVGAIAmodel:
         jitters = jitters[1:]
+    elif res.multi and res.model in (MODELS.RVmodel, MODELS.RVHGPMmodel, MODELS.ApodizedRVmodel):
+        # the first one is the stellar jitter, common to all instruments
+        jitters = np.hypot(jitters[1:], jitters[0])
     jitter_array = jitters[obs.astype(int) - 1]
     if res.model is MODELS.BINARIESmodel:
         if res.double_lined:
