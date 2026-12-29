@@ -935,6 +935,13 @@ class KimaResults:
         if self.fix:
             self.parameters.pop(self.parameters.index('Np'))
 
+        if self.model is MODELS.RVmodel:
+            self.sample_vsys_postprocess()
+        elif self.model is MODELS.GAIAmodel:
+            self.sample_baseline_postprocess()
+        elif self.model is MODELS.RVGAIAmodel:
+            self.sample_baseline_postprocess_rvgaia()
+
         self._set_plots()
 
 
@@ -4081,23 +4088,157 @@ class KimaResults:
         return x_samples
 
     def sample_vsys_postprocess(self):
+        # return
+        from itertools import batched
         if not getattr(self, 'marginalise_C', False):
             return
 
         Cprior_mean = self.priors['Cprior'].loc
         Cprior_sigma = self.priors['Cprior'].scale
-        model = np.apply_along_axis(self.eval_model, 1, self.posterior_sample)
-        residuals = self.data.y - model - Cprior_mean
-        var = self.jitter[:, self.data.obs]**2 + self.data.e**2
-        invvar = 1.0 / var
-        A = 1.0 / Cprior_sigma**2 + np.sum(invvar, axis=1)
-        S1 = np.sum(residuals * invvar, axis=1)
-        vsys_mean = Cprior_mean + S1 / A
-        vsys_sigma = 1.0 / np.sqrt(A)
-        rng = np.random.default_rng()
-        vsys_samples = vsys_mean + vsys_sigma * rng.normal(size=len(vsys_mean))
-        self.posterior_sample[:, self.indices['vsys']] = vsys_samples
-        return vsys_samples
+
+        for inds in batched(range(self.sample.shape[0]), 100):
+            model = np.apply_along_axis(self.eval_model, 1, self.sample[inds, :])
+            residuals = self.data.y - model - Cprior_mean
+            jitter = np.atleast_2d(self.sample[:, self.indices['jitter']])
+            var = jitter[inds, :][:, self.data.obs - 1]**2 + self.data.e**2
+            invvar = 1.0 / var
+            A = 1.0 / Cprior_sigma**2 + np.sum(invvar, axis=1)
+            S1 = np.sum(residuals * invvar, axis=1)
+            vsys_mean = Cprior_mean + S1 / A
+            vsys_sigma = 1.0 / np.sqrt(A)
+            rng = np.random.default_rng()
+            vsys_samples = vsys_mean + vsys_sigma * rng.normal(size=len(vsys_mean))
+            self.sample[inds, self.indices['vsys']] = vsys_samples
+
+
+        for inds in batched(range(self.ESS), 100):
+            model = np.apply_along_axis(self.eval_model, 1, self.posterior_sample[inds, :])
+            residuals = self.data.y - model - Cprior_mean
+            var = self.jitter[inds, :][:, self.data.obs]**2 + self.data.e**2
+            invvar = 1.0 / var
+            A = 1.0 / Cprior_sigma**2 + np.sum(invvar, axis=1)
+            S1 = np.sum(residuals * invvar, axis=1)
+            vsys_mean = Cprior_mean + S1 / A
+            vsys_sigma = 1.0 / np.sqrt(A)
+            rng = np.random.default_rng()
+            vsys_samples = vsys_mean + vsys_sigma * rng.normal(size=len(vsys_mean))
+            self.posterior_sample[inds, self.indices['vsys']] = vsys_samples
+
+        return self.posterior_sample[:, self.indices['vsys']]
+
+
+    def sample_baseline_postprocess(self, seed=None):
+        """
+        Draw the analytically marginalised GAIAmodel baseline parameters
+        (da, dd, mua, mud, parallax, and accela/acceld/jerka/jerkd if present)
+        from their conditional Gaussian posterior, given each posterior sample.
+        Sets attributes on self with the same names and returns them as a dict.
+        """
+        from tqdm import trange, tqdm
+
+        if not getattr(self, 'marginalise_baseline', False):
+            return
+
+        if self.verbose:
+            print('resampling marginalised parameters...')
+
+        rng = np.random.default_rng(seed)
+
+        # hack to do this in one go
+        post = np.r_[self.sample, self.posterior_sample]
+        nsamples = self.sample.shape[0]
+        ntotal = post.shape[0]
+
+        # prior means / variances, in design-matrix column order
+        prior_attr = {
+            "da": "da_prior",
+            "dd": "dd_prior",
+            "mua": "mua_prior",
+            "mud": "mud_prior",
+            "parallax": "parallax_prior",
+            "accela": "accela_prior",
+            "acceld": "acceld_prior",
+            "jerka": "jerka_prior",
+            "jerkd": "jerkd_prior",
+        }
+        names, pm = [], []
+        for name, prior in prior_attr.items():
+            if prior in self.priors:
+                loc, scale = self.priors[prior].loc, self.priors[prior].scale
+                pm.append([loc, scale])
+                names.append(name)
+        pm = np.array(pm)
+        p = pm.shape[0]
+
+        kmodel = getattr(self, 'kmodel', None) or self.spec.kmodel
+
+        out = np.empty((ntotal, p))
+
+        for n, row in enumerate(tqdm(post)):
+            mean, cov = kmodel.get_conditional_marginalised(row.tolist())
+            out[n] = rng.multivariate_normal(np.asarray(mean), np.asarray(cov))
+
+        result = {name: out[:, i] for i, name in enumerate(names)}
+
+        i0 = self.indices['astrometric_solution_start']
+        for i, (name, vals) in enumerate(result.items()):
+            self.sample[:, i0 + i] = vals[:nsamples]
+            self.posterior_sample[:, i0 + i] = vals[nsamples:]
+
+        return result
+
+    def sample_baseline_postprocess_rvgaia(self, kmodel=None, seed=None):
+        """
+        Draw the analytically marginalised parameters of RVGAIAmodel (vsys if
+        marginalise_C; da, dd, mua, mud, accel., jerk if marginalise_baseline)
+        from their conditional Gaussian posterior, one draw per posterior sample.
+        """
+        from tqdm import tqdm
+        if not (
+            getattr(self, 'marginalise_baseline', False) or
+            getattr(self, 'marginalise_C', False)
+        ):
+            return
+
+        if self.verbose:
+            print('resampling marginalised parameters...')
+
+        nparams = 0
+        cols = []
+        if self.marginalise_C:
+            nparams += 1
+            cols.append('vsys')
+        if self.marginalise_baseline:
+            nparams += self.n_baseline_params - 1  # parallax is not marginalised
+            cols.extend(['da', 'dd', 'mua', 'mud'])
+            if self.n_baseline_params >= 7:
+                cols.extend(['accela', 'acceld'])
+            if self.n_baseline_params >= 9:
+                cols.extend(['jerka', 'jerkd'])
+
+        rng = np.random.default_rng(seed)
+        # hack to do this in one go
+        post = np.r_[self.sample, self.posterior_sample]
+        nsamples = self.sample.shape[0]
+        draws = np.empty((post.shape[0], nparams))
+
+        kmodel = kmodel or getattr(self, 'kmodel', None) or self.spec.kmodel
+
+        for n, row in enumerate(tqdm(post)):
+            mean, cov = kmodel.get_conditional_marginalised(row.tolist())
+            draws[n] = rng.multivariate_normal(np.asarray(mean), np.asarray(cov))
+
+        if 'da' not in self.indices:
+            sl = self.indices['astrometric_solution']
+            names = ['da', 'dd', 'mua', 'mud']
+            for i, n in zip(range(sl.start, sl.stop), names):
+                self.indices[n] = i
+
+        result = {name: draws[:, i] for i, name in enumerate(cols)}
+        for name, vals in result.items():
+            self.sample[:, self.indices[name]] = vals[:nsamples]
+            self.posterior_sample[:, self.indices[name]] = vals[nsamples:]
+        return result
 
 
     def individual_logZ(self):
