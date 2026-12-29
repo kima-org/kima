@@ -72,12 +72,13 @@ void BINARIESmodel::setPriors()  // BUG: should be done by only one thread!
 
     if (known_object) { // KO mode!
         // if (n_known_object == 0) cout << "Warning: `known_object` is true, but `n_known_object` is set to 0";
-        if (!KO_cosiprior[0]){
-            if (eclipsing) {
-                KO_cosiprior[0] = make_prior<Fixed>(0);
-            }
-            else{
-                KO_cosiprior[0] = make_prior<Uniform>(0.0,1.0);
+        KO_cosiprior.resize(n_known_object);
+        for (int i = 0; i < n_known_object; i++) {
+            if (!KO_cosiprior[i]) {
+                if (eclipsing && i == 0)
+                    KO_cosiprior[i] = make_prior<Fixed>(0);
+                else
+                    KO_cosiprior[i] = make_prior<Uniform>(0.0, 1.0);
             }
         }
         for (int i = 0; i < n_known_object; i++){
@@ -940,7 +941,8 @@ void BINARIESmodel::print(std::ostream& out) const
         // for (auto phi: KO_phi) out << phi << "\t";
         for (size_t i = 0; i < KO_phi.size(); ++i)
         {
-            out << (i == 0 ? bin_phi : KO_phi[i]) << "\t";
+            // always the mean anomaly at the epoch, also if the mean longitude was sampled
+            out << (use_binary_longitude ? KO_phi[i] - KO_w[i] : KO_phi[i]) << "\t";
         }
         for (auto e: KO_e) out << e << "\t";
         for (auto w: KO_w) out << w << "\t";
