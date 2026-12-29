@@ -2993,6 +2993,17 @@ class KimaResults:
         ttGP.sort()  # in-place
         return ttGP
 
+    def _apodization(self, pars, j, t):
+        """ Apodization window of Keplerian `j`, for the ApodizedRVmodel """
+        from .. import kmath
+        tau, t0, s = pars[j + 5 * self.max_components::self.max_components][:3]
+        window = str(self.kmodel.apodization)
+        if 'boxcar' in window:
+            return np.array(kmath.boxcar(t, t0, tau))
+        if 'plateau' in window:
+            return np.array(kmath.plateau(t, t0, tau, s))
+        return np.array(kmath.gaussian(t, t0, tau))
+
     def eval_model(self, sample, t=None, include_planets=True, 
                    include_known_object=True, include_transiting_planet=True,
                    include_indicator_correlations=True,
@@ -3064,7 +3075,8 @@ class KimaResults:
 
         ONE_D_MODELS = [
             MODELS.RVmodel, MODELS.GPmodel, MODELS.GAIAmodel,
-            MODELS.RVHGPMmodel, MODELS.RVGAIAmodel, MODELS.ETVmodel
+            MODELS.RVHGPMmodel, MODELS.RVGAIAmodel, MODELS.ETVmodel,
+            MODELS.OutlierRVmodel, MODELS.ApodizedRVmodel
         ]
 
         if self.model is MODELS.RVFWHMmodel:
@@ -3246,7 +3258,10 @@ class KimaResults:
                 elif self.model is MODELS.ETVmodel:
                     v += keplerian_etv(t/ephem1, P, K, ecc, w, phi, ephem1)/(24*3600)
                 else:
-                    v += keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                    vj = keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                    if self.model is MODELS.ApodizedRVmodel:
+                        vj = vj * self._apodization(pars, j, t)
+                    v += vj
 
         ni = self.n_instruments
 
@@ -3575,7 +3590,10 @@ class KimaResults:
             elif self.model is MODELS.ETVmodel:
                 v += keplerian_etv(t/ephem1, P, K, ecc, w, phi, ephem1)/(24*3600)
             else:
-                v += keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                vj = keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                if self.model is MODELS.ApodizedRVmodel:
+                    vj = vj * self._apodization(pars, j, t)
+                v += vj
 
         return v
 
