@@ -708,6 +708,7 @@ void RVdata::load_multi(vector<string> filenames, const string units, int skip, 
         // We need to sort t because it comes from different instruments
         size_t N = t.size();
         vector<double> tt(N), yy(N), sigsig(N);
+        vector<double> yy2(y2.size()), sigsig2(sig2.size());
         vector<vector<double>> aiai(number_indicators, vector<double>(N));
         vector<vector<double>> nainai(number_indicators, vector<double>(N));
         vector<int> obsiobsi(N);
@@ -724,6 +725,10 @@ void RVdata::load_multi(vector<string> filenames, const string units, int skip, 
             yy[i] = y[order[i]];
             sigsig[i] = sig[order[i]];
             obsiobsi[i] = obsi[order[i]];
+            if (sb2) {
+                yy2[i] = y2[order[i]];
+                sigsig2[i] = sig2[order[i]];
+            }
             for (size_t j = 0; j < number_indicators; j++)
             {
                 aiai[j][i] = actind[j][order[i]];
@@ -736,6 +741,10 @@ void RVdata::load_multi(vector<string> filenames, const string units, int skip, 
             y[i] = yy[i];
             sig[i] = sigsig[i];
             obsi[i] = obsiobsi[i];
+            if (sb2) {
+                y2[i] = yy2[i];
+                sig2[i] = sigsig2[i];
+            }
             for (size_t j = 0; j < number_indicators; j++)
             {
                 actind[j][i] = aiai[j][i];

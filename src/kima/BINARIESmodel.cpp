@@ -802,9 +802,11 @@ double BINARIESmodel::log_likelihood() const
                 }
             }
             else
+            {
                 var = sig[i]*sig[i] + extra_sigma*extra_sigma;
                 if (double_lined)
                     var_2 = sig_2[i]*sig_2[i] + extra_sigma_2*extra_sigma_2;
+            }
 
             logL += c_nu - 0.5*log(var) - 0.5*(nu + 1.)*log(1. + pow(y[i] - mu[i], 2)/var/nu);
             if (double_lined)
@@ -831,9 +833,11 @@ double BINARIESmodel::log_likelihood() const
                 }
             }
             else
+            {
                 var = sig[i]*sig[i] + extra_sigma*extra_sigma;
                 if (double_lined)
                     var_2 = sig_2[i]*sig_2[i] + extra_sigma_2*extra_sigma_2;
+            }
 
             logL += - halflog2pi - 0.5*log(var) - 0.5*(pow(y[i] - mu[i], 2)/var);
 //             cout << logL <<endl;
