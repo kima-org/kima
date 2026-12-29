@@ -332,6 +332,12 @@ void SPLEAFmodel::setPriors()  // BUG: should be done by only one thread!
     #if DEBUG
     std::cout << "SPLEAFmodel::setPriors: done" << std::endl;
     #endif
+
+    if (_eta2_larger_eta3 && eta2_prior && eta3_prior &&
+        _eta2_larger_eta3_factor * eta3_prior->cdf_inverse(0.0) >= eta2_prior->cdf_inverse(1.0))
+    {
+        throw std::logic_error("eta2_larger_eta3: the priors for eta2 and eta3 are not compatible with this constraint");
+    }
 }
 
 
@@ -406,7 +412,9 @@ void SPLEAFmodel::from_prior(RNG& rng)
     case spleaf_esp:
         eta1 = eta1_prior->generate(rng);  // m/s
         if (_eta2_larger_eta3) {
-            eta3 = eta3_prior->generate(rng); // days
+            do {
+                eta3 = eta3_prior->generate(rng); // days
+            } while (_eta2_larger_eta3_factor * eta3 >= eta2_prior->cdf_inverse(1.0));
             // eta 2 will be constrained to be above a
             double a = _eta2_larger_eta3_factor * eta3;
             double p = rng.rand(); // random number U(0,1)
@@ -660,6 +668,9 @@ double SPLEAFmodel::perturb(RNG& rng)
                 else if(rng.rand() <= 0.33330)
                 {
                     eta3_prior->perturb(eta3, rng);
+                    // no value of eta2 can fulfil the constraint: reject
+                    if (_eta2_larger_eta3 && _eta2_larger_eta3_factor * eta3 >= eta2_prior->cdf_inverse(1.0))
+                        return -std::numeric_limits<double>::infinity();
                     if (_eta2_larger_eta3 && eta2 < _eta2_larger_eta3_factor * eta3) {
                         do {
                             eta2_prior->perturb(eta2, rng);    
