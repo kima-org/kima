@@ -2278,11 +2278,11 @@ class KimaResults:
                 self.posteriors.w_deg = self.posteriors.ω_deg = np.rad2deg(w)
                 self._priors.w = self.priors['wprior']
 
-                # times of periastron
+                # times of periastron: the model uses M = 2π (t - M0_epoch) / P + φ
                 if self.model is MODELS.ETVmodel:
-                    self.posteriors.Tp = (self.posteriors.P * self.posteriors.φ) / (2 * np.pi) + self.posteriors.ref_time
+                    self.posteriors.Tp = self.posteriors.ref_time - (self.posteriors.P * self.posteriors.φ) / (2 * np.pi)
                 else:
-                    self.posteriors.Tp = (self.posteriors.P * self.posteriors.φ) / (2 * np.pi) + self.M0_epoch
+                    self.posteriors.Tp = self.M0_epoch - (self.posteriors.P * self.posteriors.φ) / (2 * np.pi)
 
                 
                 if self.model is MODELS.RVHGPMmodel:
