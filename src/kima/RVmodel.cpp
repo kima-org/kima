@@ -829,6 +829,13 @@ double RVmodel::marginalised_log_likelihood_StudentT() const
     const auto& y = data.get_y();
     const auto& sig = data.get_sig();
     const auto& obsi = data.get_obsi();
+    const auto& normalized_actind = data.get_normalized_actind();
+
+    // extra variance proportional to an activity indicator
+    auto indicator_var = [&](size_t i) {
+        if (!jitter_propto_indicator) return 0.0;
+        return pow(jitter_propto_indicator_slope * normalized_actind[jitter_propto_indicator_index][i], 2);
+    };
 
     const auto [Cprior_mean, Cprior_sigma, _1, _2] = Cprior->getpars();
 
@@ -849,7 +856,7 @@ double RVmodel::marginalised_log_likelihood_StudentT() const
         double stellar_jitter_sq = stellar_jitter * stellar_jitter;
         for (size_t i = 0; i < N; ++i) {
             double jit = jitters[obsi[i] - 1];
-            var[i] = sig[i] * sig[i] + jit * jit + stellar_jitter_sq;
+            var[i] = sig[i] * sig[i] + jit * jit + stellar_jitter_sq + indicator_var(i);
             nu_var[i] = nu * var[i];
             d[i] = y[i] - mu[i] - mu_bkg[i];
 
@@ -860,7 +867,7 @@ double RVmodel::marginalised_log_likelihood_StudentT() const
     } else {
         double const_jitter_sq = jitter * jitter;
         for (size_t i = 0; i < N; ++i) {
-            var[i] = sig[i] * sig[i] + const_jitter_sq;
+            var[i] = sig[i] * sig[i] + const_jitter_sq + indicator_var(i);
             nu_var[i] = nu * var[i];
             d[i] = y[i] - mu[i] - mu_bkg[i];
 
@@ -928,6 +935,13 @@ double RVmodel::marginalised_log_likelihood_Gaussian() const
     const auto& y = data.get_y();
     const auto& sig = data.get_sig();
     const auto& obsi = data.get_obsi();
+    const auto& normalized_actind = data.get_normalized_actind();
+
+    // extra variance proportional to an activity indicator
+    auto indicator_var = [&](size_t i) {
+        if (!jitter_propto_indicator) return 0.0;
+        return pow(jitter_propto_indicator_slope * normalized_actind[jitter_propto_indicator_index][i], 2);
+    };
 
     auto [Cprior_mean, Cprior_sigma, _1, _2] = Cprior->getpars();
 
@@ -947,6 +961,8 @@ double RVmodel::marginalised_log_likelihood_Gaussian() const
         else {
             var = sig[i]*sig[i] + jitter*jitter;
         }
+
+        var += indicator_var(i);
 
         double invvar = 1.0 / var;
 
