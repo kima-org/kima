@@ -816,7 +816,7 @@ double GPmodel::log_likelihood() const
     {
     case spleaf_exp:
         logL += spleaf_loglike<spleaf_ExponentialKernel, 2>(residual, v_t, diagonal, v_dt, N,
-                                                            {eta1, eta2});
+                                                            {eta1 * eta1, 1.0 / eta2}); // variance, decay rate
         break;
 
     case spleaf_matern32:
