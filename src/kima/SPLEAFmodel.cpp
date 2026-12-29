@@ -55,24 +55,23 @@ void SPLEAFmodel::initialize_from_data(RVdata& data)
     // the assumption of simultaneous series makes building series_index relatively easy
     series_index.resize(nseries);
 
+    // positions in the merged (interleaved) arrays, which only contain the
+    // non-NaN values
+    auto is_missing = [&](size_t series, size_t i) {
+        return std::isnan(series == 0 ? data.y[i] : data.actind[2 * series - 2][i]);
+    };
+
     _Nfull_non_nan = 0;
-
-    for (size_t j = 0; j < nseries; j++)
+    for (size_t i = 0; i < N; i++)
     {
-        for (size_t i = 0; i < N; i++) {
+        for (size_t j = 0; j < nseries; j++)
+        {
+            if (is_missing(j, i))
+                continue;
             size_t last = series_index[j].size();
-            if (j == 0 && !std::isnan(data.y[i])) {
-                series_index[j].conservativeResize(last + 1);
-                series_index[j](last) = i * nseries + j;
-            }
-            else if (!std::isnan(data.actind[2 * j - 2][i])) {
-                series_index[j].conservativeResize(last + 1);
-                series_index[j](last) = i * nseries + j;
-            }
+            series_index[j].conservativeResize(last + 1);
+            series_index[j](last) = _Nfull_non_nan++;
         }
-        // series_index[j] = ind * nseries + j;
-
-        _Nfull_non_nan += series_index[j].size();
     }
 
     t_full.resize(_Nfull_non_nan);
@@ -84,13 +83,15 @@ void SPLEAFmodel::initialize_from_data(RVdata& data)
     {
         for (size_t i = 0; i < nseries; i++)
         {
-            if (i == 0 && !std::isnan(data.y[j])) {
+            if (is_missing(i, j))
+                continue;
+            if (i == 0) {
                 t_full[index] = data.t[j];
                 y_full[index] = data.y[j];
                 yerr_full[index] = data.sig[j];
                 index++;
             }
-            else if (!std::isnan(data.actind[2 * i - 2][j])) {
+            else {
                 t_full[index] = data.t[j];
                 y_full[index] = data.actind[2 * i - 2][j];
                 yerr_full[index] = data.actind[2 * i - 1][j];
@@ -107,7 +108,7 @@ void SPLEAFmodel::initialize_from_data(RVdata& data)
 
     obsi_array = Eigen::Map<Eigen::ArrayXi, Eigen::Unaligned>(data.obsi.data(), N);
 
-    dt = t_full.segment(1, _Nfull-1).array() - t_full.segment(0, _Nfull-1).array();
+    dt = t_full.segment(1, _Nfull_non_nan-1).array() - t_full.segment(0, _Nfull_non_nan-1).array();
 
 
     instrument_index.resize(data.number_instruments);
@@ -856,24 +857,26 @@ double SPLEAFmodel::log_likelihood()
         cout << "series_jitter: " << j << " (^2:" << j*j << ")" << endl;
     #endif
 
-    int k = 0;
-    for (auto &ik : series_index)
-    {
-        if (k == 0)
-            diagonal(ik).array() += jitters[k] * jitters[k];
-        else
-            diagonal(ik).array() += series_jitters[k - 1] * series_jitters[k - 1];
-        k++;
-    }
-
+    // same order as t_full, y_full, yerr_full
+    size_t index = 0;
     for (size_t j = 0; j < N; j++)
     {
+        const size_t inst = data.obsi[j] - 1;
         for (size_t i = 0; i < nseries; i++)
         {
-            if (i == 0)
-                residual(nseries*j + i) = y[j] - mu[j];
-            else
-                residual(nseries*j + i) = data.actind[2 * i - 2][j] - zero_points[i - 1];
+            if (std::isnan(i == 0 ? y[j] : actind[2 * i - 2][j]))
+                continue;
+            if (i == 0) {
+                residual(index) = y[j] - mu[j];
+                diagonal(index) += jitters[inst] * jitters[inst];
+            }
+            else {
+                // one zero-point and one jitter per activity series and per instrument
+                const size_t k = inst + (i - 1) * data.number_instruments;
+                residual(index) = actind[2 * i - 2][j] - zero_points[k];
+                diagonal(index) += series_jitters[k] * series_jitters[k];
+            }
+            index++;
         }
     }
 
