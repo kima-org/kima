@@ -1378,8 +1378,8 @@ NB_MODULE(GPmodel, m) {
         .def_rw("directory", &GPmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &GPmodel::fix, "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &GPmodel::npmax, "maximum number of Keplerians")
+        .def_ro("fix", &GPmodel::fix, "whether the number of Keplerians is fixed")
+        .def_ro("npmax", &GPmodel::npmax, "maximum number of Keplerians")
         .def_ro("data", &GPmodel::data, "RV dataset")
         //
 

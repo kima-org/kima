@@ -1298,8 +1298,8 @@ NB_MODULE(RVHGPMmodel, m) {
         .def_rw("directory", &RVHGPMmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &RVHGPMmodel_publicist::fix, "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &RVHGPMmodel_publicist::npmax, "maximum number of Keplerians")
+        .def_ro("fix", &RVHGPMmodel_publicist::fix, "whether the number of Keplerians is fixed")
+        .def_ro("npmax", &RVHGPMmodel_publicist::npmax, "maximum number of Keplerians")
         .def_ro("data", &RVHGPMmodel_publicist::data, "the RV data")
         .def_ro("pm_data", &RVHGPMmodel_publicist::pm_data, "the H-G proper motion data")
 

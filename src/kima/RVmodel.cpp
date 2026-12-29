@@ -1438,8 +1438,8 @@ NB_MODULE(RVmodel, m) {
         .def_rw("directory", &RVmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &RVmodel::fix, "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &RVmodel::npmax, "maximum number of Keplerians")
+        .def_ro("fix", &RVmodel::fix, "whether the number of Keplerians is fixed")
+        .def_ro("npmax", &RVmodel::npmax, "maximum number of Keplerians")
         .def_ro("data", &RVmodel::data, "the RV dataset")
 
         //

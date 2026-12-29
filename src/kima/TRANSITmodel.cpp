@@ -579,8 +579,8 @@ NB_MODULE(TRANSITmodel, m) {
     nb::class_<TRANSITmodel>(m, "TRANSITmodel")
         .def(nb::init<bool&, int&, PHOTdata&>(), "fix"_a, "npmax"_a, "data"_a, TRANSITMODEL_DOC)
         //
-        .def_rw("fix", &TRANSITmodel::fix, "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &TRANSITmodel::npmax, "maximum number of Keplerians")
+        .def_ro("fix", &TRANSITmodel::fix, "whether the number of Keplerians is fixed")
+        .def_ro("npmax", &TRANSITmodel::npmax, "maximum number of Keplerians")
         .def_ro("data", &TRANSITmodel::data, "the data")
         // 
         .def_rw("directory", &TRANSITmodel::directory, "directory where the model ran")

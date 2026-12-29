@@ -1190,9 +1190,9 @@ NB_MODULE(BINARIESmodel, m) {
         .def_rw("directory", &BINARIESmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &BINARIESmodel_publicist::fix,
+        .def_ro("fix", &BINARIESmodel_publicist::fix,
                 "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &BINARIESmodel_publicist::npmax,
+        .def_ro("npmax", &BINARIESmodel_publicist::npmax,
                 "maximum number of Keplerians")
         .def_ro("data", &BINARIESmodel_publicist::data,
                 "the data")

@@ -1690,8 +1690,8 @@ NB_MODULE(RVGAIAmodel, m) {
         // 
         .def_rw("directory", &RVGAIAmodel::directory, "directory where the model ran")
         // 
-        .def_rw("fix", &RVGAIAmodel::fix, "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &RVGAIAmodel::npmax, "maximum number of Keplerians")
+        .def_ro("fix", &RVGAIAmodel::fix, "whether the number of Keplerians is fixed")
+        .def_ro("npmax", &RVGAIAmodel::npmax, "maximum number of Keplerians")
         .def_ro("RVdata", &RVGAIAmodel::RV_data, "RV dataset")
         .def_ro("GAIAdata", &RVGAIAmodel::GAIA_data, "Gaia epoch astrometry dataset")
                 

@@ -1117,9 +1117,9 @@ NB_MODULE(ApodizedRVmodel, m) {
         .def_rw("directory", &ApodizedRVmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &ApodizedRVmodel_publicist::fix,
+        .def_ro("fix", &ApodizedRVmodel_publicist::fix,
                 "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &ApodizedRVmodel_publicist::npmax,
+        .def_ro("npmax", &ApodizedRVmodel_publicist::npmax,
                 "maximum number of Keplerians")
         .def_ro("data", &ApodizedRVmodel_publicist::data,
                 "the data")

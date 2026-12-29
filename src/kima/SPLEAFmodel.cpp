@@ -1324,9 +1324,9 @@ NB_MODULE(SPLEAFmodel, m) {
         .def_rw("directory", &SPLEAFmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &SPLEAFmodel_publicist::fix,
+        .def_ro("fix", &SPLEAFmodel_publicist::fix,
                 "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &SPLEAFmodel_publicist::npmax,
+        .def_ro("npmax", &SPLEAFmodel_publicist::npmax,
                 "maximum number of Keplerians")
         .def_ro("data", &SPLEAFmodel_publicist::data,
                 "the data")
