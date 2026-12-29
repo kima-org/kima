@@ -54,7 +54,7 @@ void ETVmodel::setPriors()  // BUG: should be done by only one thread!
         }
     }
 
-    if (studentt)
+    if (studentt && !nu_prior)
         nu_prior = make_prior<LogUniform>(2, 1000);
 
 }

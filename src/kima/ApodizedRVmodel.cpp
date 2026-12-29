@@ -70,7 +70,8 @@ void ApodizedRVmodel::setPriors()  // BUG: should be done by only one thread!
 {
     auto defaults = DefaultPriors(data);
 
-    beta_prior = defaults.get("beta_prior");
+    if (!beta_prior)
+        beta_prior = defaults.get("beta_prior");
 
     if (!Cprior) 
         Cprior = defaults.get("Cprior");

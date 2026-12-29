@@ -289,8 +289,10 @@ void RVGAIAmodel::setPriors()  // BUG: should be done by only one thread!
 
     if (studentt)
     {
-        nu_GAIA_prior = make_prior<LogUniform>(2, 1000);
-        nu_RV_prior = make_prior<LogUniform>(2, 1000);
+        if (!nu_GAIA_prior)
+            nu_GAIA_prior = make_prior<LogUniform>(2, 1000);
+        if (!nu_RV_prior)
+            nu_RV_prior = make_prior<LogUniform>(2, 1000);
     }
 
 }
