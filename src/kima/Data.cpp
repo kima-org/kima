@@ -67,6 +67,8 @@ RVdata::RVdata(const vector<string>& filenames, const string& units, int skip, i
         load(filenames[0], units, skip, max_rows, delimiter, indicators);
     else
         load_multi(filenames, units, skip, max_rows, delimiter, indicators);
+
+    normalize_actind();
 }
 
 /// @brief Load data from vectors directly
@@ -522,19 +524,15 @@ void RVdata::load_multi(const string filename, const string units, int skip, int
     // the last column of the file identifies the instrument; it can have "0"s
     // this is to make sure the obsi vector always starts at 1, to avoid
     // segmentation faults later
-    vector<int> inst_id;
-    inst_id.push_back(static_cast<int>(data[Ncol - 1][0]));
-
-    for (size_t n = 1; n < N; n++) {
-        if (data[Ncol - 1][n] != inst_id.back()) {
-            inst_id.push_back(static_cast<int>(data[Ncol - 1][n]));
-        }
-    }
-    int id_offset = *min_element(inst_id.begin(), inst_id.end());
+    // (and has no gaps, since it is used as an index)
+    set<int> s;
+    for (size_t n = 0; n < N; n++)
+        s.insert(static_cast<int>(data[Ncol - 1][n]));
 
     obsi.clear();
     for (size_t n = 0; n < N; n++) {
-        obsi.push_back(static_cast<int>(data[Ncol - 1][n]) - id_offset + 1);
+        auto it = s.find(static_cast<int>(data[Ncol - 1][n]));
+        obsi.push_back(static_cast<int>(std::distance(s.begin(), it)) + 1);
     }
 
     // How many points did we read?
@@ -542,8 +540,6 @@ void RVdata::load_multi(const string filename, const string units, int skip, int
         printf("# Loaded %zu data points from file %s\n", t.size(), filename.c_str());
 
     // Of how many instruments?
-    set<int> s(inst_id.begin(), inst_id.end());
-
     for (auto& inst : s) {
         _instruments.push_back(std::to_string(inst));
     }
@@ -1034,8 +1030,8 @@ void RVdata::normalize_actind()
     if (actind.size() == 0) return;
 
     for (size_t i=0; i<actind.size(); i++) {
-        double min = *min_element(actind[i].begin(), actind[i].end());
-        double max = *max_element(actind[i].begin(), actind[i].end());
+        double min = get_actind_min(i); // ignores NaNs
+        double max = get_actind_max(i);
         for (size_t j = 0; j < actind[i].size(); j++)
         {
             normalized_actind[i][j] = (actind[i][j] - min) / (max - min);

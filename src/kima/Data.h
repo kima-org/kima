@@ -457,6 +457,7 @@ class KIMA_API GAIAdata : public ASTROMETRYdata {
     {
       t = _t; w = _w; wsig = _wsig; psi = _psi; pf = _pf;
       _units = units;
+      M0_epoch = default_M0_epoch;
     }
 
     friend ostream& operator<<(ostream& os, const GAIAdata& d);
@@ -480,6 +481,7 @@ class KIMA_API HIPPARCOSdata : public ASTROMETRYdata {
     {
       t = _t; w = _w; wsig = _wsig; psi = _psi; pf = _pf;
       _units = units;
+      M0_epoch = default_M0_epoch;
     }
     friend ostream& operator<<(ostream& os, const HIPPARCOSdata& d);
 };
