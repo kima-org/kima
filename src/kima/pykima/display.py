@@ -597,7 +597,7 @@ def plot_PKE(res, mask=None, include_known_object=False, include_transiting_plan
 
     if show_prior:
         kw_prior = dict(ms=2, color='k', alpha=0.05, zorder=-10)
-        n = prior_samples or max(10_000, res.ESS)
+        n = min(10_000, res.ESS)
         
         if include_known_object:
             P_KO_prior, K_KO_prior, E_KO_prior = [], [], []
