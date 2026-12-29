@@ -781,7 +781,7 @@ class KimaResults:
 
         #### Probably no need to specify what the jitter datatype is so okay
         # read jitters
-        if self.multi and self.model in (MODELS.RVmodel, MODELS.RVHGPMmodel):
+        if self.multi and self.model in (MODELS.RVmodel, MODELS.RVHGPMmodel, MODELS.ApodizedRVmodel):
             self.n_jitters = 1  # stellar jitter
         else:
             self.n_jitters = 0
@@ -905,14 +905,15 @@ class KimaResults:
             self._read_pm()
 
         if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
-            self.cfwhm = self.posterior_sample[:, self._current_column]
-            self.indices['cfwhm'] = self._current_column
-            self._current_column += 1
-
+            # the order is (crhk,) cfwhm, vsys
             if self.model is MODELS.RVFWHMRHKmodel:
                 self.crhk = self.posterior_sample[:, self._current_column]
                 self.indices['crhk'] = self._current_column
                 self._current_column += 1
+
+            self.cfwhm = self.posterior_sample[:, self._current_column]
+            self.indices['cfwhm'] = self._current_column
+            self._current_column += 1
 
 
         if self.model is MODELS.SPLEAFmodel:
@@ -1399,7 +1400,7 @@ class KimaResults:
     def _make_named_arrays(self):
         self.posteriors.jitter = self.posteriors.jitter.view(named_array)
         columns = []
-        if self.model is MODELS.RVmodel and self.multi:
+        if self.model in (MODELS.RVmodel, MODELS.RVHGPMmodel, MODELS.ApodizedRVmodel) and self.multi:
             columns.append('stellar')
     
         if self.multi:
@@ -3741,7 +3742,7 @@ class KimaResults:
             if return_std:
                 return (
                     np.vstack([out1[0], out2[0], out3[0]]),
-                    np.vstack([out1[1], out1[1], out3[1]])
+                    np.vstack([out1[1], out2[1], out3[1]])
                 )
             else:
                 return np.vstack([out1, out2, out3])
