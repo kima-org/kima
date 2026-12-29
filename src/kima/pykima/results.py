@@ -103,11 +103,14 @@ def _read_priors(res, setup=None):
 
     prior_dists = []
     for p in priors:
-        p = p.replace(';', ',').replace('[', '').replace(']', '')
+        p = p.replace(';', ',')
+        if 'GaussianMixture' not in p:  # its arguments are lists
+            p = p.replace('[', '').replace(']', '')
         p = p.replace('inf', 'np.inf')
         if 'UniformAngle' in p:
             p = 'UniformAngle()'
-        prior_dists.append(eval('distributions.' + p))
+        # the names of all distributions are needed for nested ones (SpikeAndSlab)
+        prior_dists.append(eval(p, {'np': np, **vars(distributions)}))
 
     priors = {n: v for n, v in zip(prior_names, prior_dists)}
     # priors = {
@@ -5002,7 +5005,7 @@ class KimaResults:
         if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
             self.plot_random_samples = self.plot6 = partial(display.plot_random_samples_multiseries, res=self)
         elif self.model in (MODELS.SPLEAFmodel,):
-            self.plot_random_samples = self.plot6 = partial(display.plot_random_samples_spleaf, res=self)
+            self.plot_random_samples = self.plot6 = partial(display.plot_random_samples, res=self)
         else:
             self.plot_random_samples = self.plot6 = partial(display.plot_random_samples, res=self)
         self.plot_random_samples.__doc__ = display.plot_random_samples.__doc__

@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include <cmath>
+#include <algorithm>
 #include <limits>
 #include <vector>
 #include <string>
@@ -43,7 +44,14 @@ class GaussianMixture:public ContinuousDistribution
             out << "], [";
             for (auto &s : sigmas) out << s << ", ";
             out << "]";
-            if (lower != -inf || upper != inf)
+            const bool equal_weights = std::all_of(weights.begin(), weights.end(),
+                                                   [&](double w) { return w == weights[0]; });
+            if (!equal_weights) {
+                out << ", [";
+                for (auto &w : weights) out << w << ", ";
+                out << "]";
+            }
+            if (!equal_weights || lower != -inf || upper != inf)
                 out << ", " << lower << ", " << upper;
             out << ")";
             return out;
