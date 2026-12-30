@@ -171,6 +171,26 @@ def test_methods_RVGAIAmodel(path_to_test_data, cleanup_after_running):
     # res.stochastic_model(sample)
     # res.burst_model(sample)
 
+def test_methods_ApodizedRVmodel(cleanup_after_running, simulated1):
+    m = kima.ApodizedRVmodel(True, 1, simulated1)
+    m.trend = True
+    m.degree = 2
+    kima.run(m, steps=100)
+
+    res = kima.load_results(m)
+    sample = res.posterior_sample[0]
+    logL = res.log_likelihood(sample)
+    np.testing.assert_allclose(logL, res.posterior_lnlike[0][1])
+    res.log_prior(sample)
+    res.log_posterior(sample)
+    # res.maximum_likelihood_sample()
+    # res.map_sample()
+    # res.median_sample()
+    # res.eval_model(sample)
+    # res.planet_model(sample)
+    # res.full_model(sample)
+    # res.stochastic_model(sample)
+    # res.burst_model(sample)
 
 def test_pickling(cleanup_after_running, simulated1):
     m = kima.RVmodel(True, 0, simulated1)
@@ -306,6 +326,18 @@ def test_eval_model_trend_epoch(cleanup_after_running, rng):
     m.degree = 1
     kima.run(m)
     res = kima.load_results(m)
+    logL = res.sample_info[:, 1]
+    ref = np.apply_along_axis(res.log_likelihood, 1, res.sample)
+    np.testing.assert_allclose(logL, ref, atol=1e-1, rtol=1e-4)
+
+def test_load_and_eval_ApodizedRVmodel_multi(cleanup_after_running, rng):
+    from kima.distributions import Uniform
+    d = rv_data(rng, ni=2)
+    m = kima.ApodizedRVmodel(True, 1, d)
+    m.conditional.Pprior = Uniform(5, 6)
+    kima.run(m)
+    res = kima.load_results(m)
+    assert np.all((res.posteriors.P >= 5) & (res.posteriors.P <= 6))
     logL = res.sample_info[:, 1]
     ref = np.apply_along_axis(res.log_likelihood, 1, res.sample)
     np.testing.assert_allclose(logL, ref, atol=1e-1, rtol=1e-4)
