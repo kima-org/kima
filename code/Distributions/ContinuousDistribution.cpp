@@ -11,13 +11,13 @@ double ContinuousDistribution::generate(RNG& rng) const
 
 double ContinuousDistribution::perturb(double& x, RNG& rng) const
 {
-    double log_pdf_x = log_pdf(x);
+    // The step is symmetric in u = cdf(x), so it already leaves the prior
+    // invariant: the Metropolis-Hastings factor is 1 (and log(1) = 0).
     x = cdf(x);
     x += rng.randh();
     wrap(x, 0.0, 1.0);
     x = cdf_inverse(x);
-    double log_pdf_x_new = log_pdf(x);
-    return log_pdf_x_new - log_pdf_x;
+    return 0.0;
 }
 
 } // namespace DNest4
