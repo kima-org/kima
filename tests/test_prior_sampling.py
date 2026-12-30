@@ -24,7 +24,6 @@ def test_sampler_recovers_prior(Model, tmp_path):
             num_threads=1,
             num_particles=1,
             seed=1,
-            new_level_interval=10**9,
             save_interval=20,
             max_num_levels=1,
         )
