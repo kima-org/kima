@@ -132,7 +132,7 @@ class EXPkernel(Kernel):
     def eval(self, xi, xj):
         r = xi - xj
         sr = jnp.abs(r / self.η2)
-        K = self.η1**2 * exp(-0.5 * sr)
+        K = self.η1**2 * exp(-sr)
         return K
 
 

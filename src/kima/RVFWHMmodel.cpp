@@ -306,14 +306,17 @@ void RVFWHMmodel::from_prior(RNG& rng)
         eta1_fw = eta1_fwhm_prior->generate(rng);  // m/s
 
         eta3 = eta3_prior->generate(rng); // days
+        eta3_fw = eta3;
         if (!share_eta3)
             eta3_fw = eta3_fwhm_prior->generate(rng); // days
 
         eta2 = eta2_prior->generate(rng); // days
+        eta2_fw = eta2;
         if (!share_eta2)
             eta2_fw = eta2_fwhm_prior->generate(rng); // days
 
-        eta4 = exp(eta4_prior->generate(rng));
+        eta4 = eta4_prior->generate(rng);
+        eta4_fw = eta4;
         if (!share_eta4)
             eta4_fw = eta4_fwhm_prior->generate(rng);
         break;

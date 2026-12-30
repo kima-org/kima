@@ -393,18 +393,24 @@ void RVFWHMRHKmodel::from_prior(RNG& rng)
         eta1_rhk = eta1_rhk_prior->generate(rng);
 
         eta3 = eta3_prior->generate(rng); // days
+        eta3_fw = eta3;
+        eta3_rhk = eta3;
         if (!share_eta3) {
             eta3_fw = eta3_fwhm_prior->generate(rng); // days
             eta3_rhk = eta3_rhk_prior->generate(rng); // days
         }
 
         eta2 = eta2_prior->generate(rng); // days
+        eta2_fw = eta2;
+        eta2_rhk = eta2;
         if (!share_eta2) {
             eta2_fw = eta2_fwhm_prior->generate(rng); // days
             eta2_rhk = eta2_rhk_prior->generate(rng); // days
         }
 
         eta4 = eta4_prior->generate(rng);
+        eta4_fw = eta4;
+        eta4_rhk = eta4;
         if (!share_eta4) {
             eta4_fw = eta4_fwhm_prior->generate(rng);
             eta4_rhk = eta4_rhk_prior->generate(rng);
@@ -567,7 +573,7 @@ void RVFWHMRHKmodel::calculate_mu_rhk()
         auto obsi = data.get_obsi();
         for (size_t j = 2 * offsets.size() / 3; j < offsets.size(); j++) {
             for (size_t i = 0; i < N; i++) {
-                if (obsi[i] == j + 2 - Ni) {
+                if (obsi[i] == j + 3 - 2 * Ni) {
                     mu_rhk[i] += offsets[j];
                 }
             }
@@ -598,6 +604,9 @@ void RVFWHMRHKmodel::calculate_C()
     default:
         break;
     }
+
+    if (magnetic_cycle_kernel)
+        C += PER(data.t, eta5, eta6, eta7);
 
     if (data._multi)
     {
@@ -643,6 +652,9 @@ void RVFWHMRHKmodel::calculate_C_fwhm()
         break;
     }
 
+    if (magnetic_cycle_kernel)
+        C_fwhm += PER(data.t, eta5_fw, eta6, eta7);
+
     if (data._multi)
     {
         for (size_t i = 0; i < data.N(); i++)
@@ -672,7 +684,7 @@ void RVFWHMRHKmodel::calculate_C_fwhm()
 /// @brief Fill the GP covariance matrix
 void RVFWHMRHKmodel::calculate_C_rhk()
 {
-    auto sig = data.get_actind()[1];    
+    auto sig = data.get_actind()[3];
 
     #if TIMING
     auto begin = std::chrono::high_resolution_clock::now();  // start timing
@@ -687,11 +699,14 @@ void RVFWHMRHKmodel::calculate_C_rhk()
         break;
     }
 
+    if (magnetic_cycle_kernel)
+        C_rhk += PER(data.t, eta5_rhk, eta6, eta7);
+
     if (data._multi)
     {
         for (size_t i = 0; i < data.N(); i++)
         {
-            double jit = jitters[jitters.size() / 3 + data.obsi[i] - 1];
+            double jit = jitters[2 * jitters.size() / 3 + data.obsi[i] - 1];
             C_rhk(i, i) += sig[i] * sig[i] + jit * jit;
         }
     }
@@ -1006,7 +1021,7 @@ double RVFWHMRHKmodel::perturb(RNG& rng)
 
             if (data._multi)
             {
-                for (size_t j = 0; j < offsets.size(); j++)
+                for (size_t j = 0; j < offsets.size() / 3; j++)
                 {
                     if (data.obsi[i] == j+1) { mu[i] += offsets[j]; }
                 }

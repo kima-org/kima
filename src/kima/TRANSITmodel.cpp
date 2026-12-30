@@ -29,13 +29,14 @@ void TRANSITmodel::get_ld(double& u1, double& u2) const
         constexpr double eps = 0.35999999999999999;
         constexpr double one_plus_eps = 1.0 + eps;
         constexpr double one_plus_3eps = 1.0 + 3.0 * eps + 3.0 * eps * eps;
+        constexpr double one_plus_2eps = 1.0 + 2.0 * eps;
         const double sqrt_ld1 = std::sqrt(ld1);
         const double inv_den = 1.0 / (2.0 + 9.0 * eps * (1.0 + eps));
 
         const double term1 = (1.0 + 2.0 * eps) * one_plus_3eps * ld2 - eps * eps * (2.0 + 3.0 * eps);
         u1 = 2.0 * sqrt_ld1 * inv_den * term1;
         const double term2 = one_plus_eps * (2.0 + 3.0 * eps) - 2.0 * one_plus_3eps * ld2;
-        u2 = -sqrt_ld1 * eps * eps * one_plus_eps * one_plus_eps * inv_den * term2;
+        u2 = sqrt_ld1 * one_plus_2eps * inv_den * term2;
     } else {
         u1 = ld1;
         u2 = ld2;
@@ -55,6 +56,9 @@ void TRANSITmodel::get_ld(double& u1, double& u2) const
 /// (always true for the Kipping parametrisation with q1, q2 in [0, 1])
 bool TRANSITmodel::ld_is_valid() const
 {
+    if (kipping_ld)
+        return (ld1 >= 0.0) && (ld1 <= 1.0) && (ld2 >= 0.0) && (ld2 <= 1.0);
+
     double u1, u2;
     get_ld(u1, u2);
     return (u1 > 0.0) && (u1 + u2 < 1.0) && (u1 + 2.0 * u2 > 0.0);
@@ -195,7 +199,8 @@ void TRANSITmodel::add_transit(const std::vector<double>& c, double sign)
         if (!tw.empty()) {
             auto ds = rsky_new(tw, t0, P, a, inc, ecc, omega);
             // auto f = quadratic_ld(ds, u1, u2, Rp);
-            auto f = limbdarkfast::hybrid_flux(ds, Rp, {u1, u2}, limbdarkfast::Law::hybrid2);
+            auto f = kipping_ld ? limbdarkfast::hybrid_flux(ds, Rp, {u1, u2}, limbdarkfast::Law::hybrid2)
+                                : quadratic_ld(ds, u1, u2, Rp);
             for (size_t k = 0; k < idx.size(); k++)
                 mu[idx[k]] += sign * (f[k] - 1.0);
         }
@@ -223,7 +228,8 @@ void TRANSITmodel::add_transit(const std::vector<double>& c, double sign)
     {
         auto ds = rsky_new(t, t0, P, a, inc, ecc, omega);
         // auto f = quadratic_ld(ds, u1, u2, Rp);
-        auto f = limbdarkfast::hybrid_flux(ds, Rp, {u1, u2}, limbdarkfast::Law::hybrid2);
+        auto f = kipping_ld ? limbdarkfast::hybrid_flux(ds, Rp, {u1, u2}, limbdarkfast::Law::hybrid2)
+                            : quadratic_ld(ds, u1, u2, Rp);
         for (size_t i = 0; i < t.size(); i++)
             mu[i] += sign * (f[i] - 1.0);
     }

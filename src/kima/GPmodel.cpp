@@ -78,7 +78,8 @@ void GPmodel::setPriors()  // BUG: should be done by only one thread!
 {
     auto defaults = DefaultPriors(data, true);
 
-    beta_prior = defaults.get("beta_prior");
+    if (!beta_prior)
+        beta_prior = defaults.get("beta_prior");
 
     if (!Cprior) 
         Cprior = defaults.get("Cprior");
@@ -135,6 +136,9 @@ void GPmodel::setPriors()  // BUG: should be done by only one thread!
     }
 
     /* GP parameters */
+    if (kernel != qp && kernel != per && !std::is_sorted(data.t.begin(), data.t.end()))
+        throw std::runtime_error("kima: GPmodel: the S+LEAF kernels need sorted observation times");
+
     switch (kernel)
     {
     case qp:
@@ -181,6 +185,8 @@ void GPmodel::setPriors()  // BUG: should be done by only one thread!
     }
 
     if (magnetic_cycle_kernel) {
+        if (kernel != qp && kernel != per)
+            throw std::runtime_error("kima: GPmodel: magnetic_cycle_kernel is only supported with the qp and per kernels");
         if (!eta5_prior)
             eta5_prior = make_prior<LogUniform>(0.1, data.get_max_RV_span());
         if (!eta6_prior)
@@ -428,6 +434,9 @@ void GPmodel::calculate_C()
     default:
         break;
     }
+
+    if (magnetic_cycle_kernel)
+        C += PER(data.t, eta5, eta6, eta7);
 
     if (data._multi)
     {
@@ -807,7 +816,7 @@ double GPmodel::log_likelihood() const
     {
     case spleaf_exp:
         logL += spleaf_loglike<spleaf_ExponentialKernel, 2>(residual, v_t, diagonal, v_dt, N,
-                                                            {eta1, eta2});
+                                                            {eta1 * eta1, 1.0 / eta2}); // variance, decay rate
         break;
 
     case spleaf_matern32:
