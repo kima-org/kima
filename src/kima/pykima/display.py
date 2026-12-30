@@ -3044,6 +3044,9 @@ def phase_plot(res, sample, phase_axs=None, xaxis='mean anomaly',
     jitters = sample[res.indices['jitter']]
     if res.model is MODELS.RVGAIAmodel:
         jitters = jitters[1:]
+    elif res.multi and res.model in (MODELS.RVmodel, MODELS.RVHGPMmodel, MODELS.ApodizedRVmodel):
+        # the first one is the stellar jitter, common to all instruments
+        jitters = np.hypot(jitters[1:], jitters[0])
     jitter_array = jitters[obs.astype(int) - 1]
     if res.model is MODELS.BINARIESmodel:
         if res.double_lined:
@@ -4143,9 +4146,8 @@ def plot_hgpm(res, pm_data, ncurves=50, normalize=False,
 
     t_ra = np.linspace(pm_data.epoch_ra_hip-1000, pm_data.epoch_ra_gaia+1000, 500)
     t_dec = np.linspace(pm_data.epoch_dec_hip-1000, pm_data.epoch_dec_gaia+1000, 500)
-    t_pm = np.empty((t_ra.size + t_dec.size,), dtype=t_ra.dtype)
-    t_pm[0::2] = t_ra
-    t_pm[1::2] = t_dec
+    # no epochs for the Hipparcos-Gaia mean proper motion
+    t_pm = (t_ra, t_dec, [])
 
     if normalize:
         p = res.maximum_likelihood_sample(printit=False)

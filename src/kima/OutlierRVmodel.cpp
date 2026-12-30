@@ -780,6 +780,9 @@ NB_MODULE(OutlierRVmodel, m) {
     nb::class_<OutlierRVmodel>(m, "OutlierRVmodel")
         .def(nb::init<bool&, int&, RVdata&>(), "fix"_a, "npmax"_a, "data"_a, OutlierRVMODEL_DOC)
         //
+        .def_rw("directory", &OutlierRVmodel::directory,
+                "directory where the model ran")
+        //
         .def_rw("fix", &OutlierRVmodel_publicist::fix, "whether the number of Keplerians is fixed")
         .def_rw("npmax", &OutlierRVmodel_publicist::npmax, "maximum number of Keplerians")
         .def_ro("data", &OutlierRVmodel_publicist::data, "the data")

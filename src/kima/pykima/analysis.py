@@ -248,7 +248,8 @@ def get_planet_mass(P: Union[float, np.ndarray], K: Union[float, np.ndarray],
         if isinstance(star_mass, tuple) or isinstance(star_mass, list):
             # include (Gaussian) uncertainty on the stellar mass
             star_mass = star_mass_samples(*star_mass, P.shape[0])
-            star_mass = np.repeat(star_mass.reshape(-1, 1), P.shape[1], axis=1)
+            if P.ndim > 1:
+                star_mass = np.repeat(star_mass.reshape(-1, 1), P.shape[1], axis=1)
         elif isinstance(star_mass, np.ndarray):
             # use the stellar mass as provided
             star_mass = np.atleast_1d(star_mass)
@@ -318,6 +319,9 @@ def get_planet_mass_GAIA(P: Union[float, np.ndarray], a0: Union[float, np.ndarra
         s_Msini (float):
             posterior standard deviation for the planet mass, in $M_{\rm Earth}$
     """
+    if np.ndim(P) == 0 and (np.ndim(a0) > 0 or np.ndim(parallax) > 0):
+        raise TypeError('a0 and parallax must be floats if P is a float')
+
     try:
         P = float(P) / 365.25  # convert period to years
         # calculate for one value of the orbital period
@@ -436,7 +440,8 @@ def get_planet_semimajor_axis(P: Union[float, np.ndarray], K=None,
         if isinstance(star_mass, tuple) or isinstance(star_mass, list):
             # include (Gaussian) uncertainty on the stellar mass
             star_mass = star_mass_samples(*star_mass, P.shape[0])
-            star_mass = np.repeat(star_mass.reshape(-1, 1), P.shape[1], axis=1)
+            if P.ndim > 1:
+                star_mass = np.repeat(star_mass.reshape(-1, 1), P.shape[1], axis=1)
         elif isinstance(star_mass, np.ndarray):
             # use the stellar mass as provided
             star_mass = np.atleast_1d(star_mass)
@@ -715,7 +720,7 @@ def FIP(results, f_center=None, f_width=None, f_start=None, oversampling=5,
     if include_known_object:
         P = np.c_[P, results.posteriors.KO.P.copy()]
     if include_transiting_planet:
-        P = np.concatenate([P, results.posteriors.TR.P.ravel()])
+        P = np.c_[P, results.posteriors.TR.P.copy()]
 
     if np.any(np.diff(f_center) > f_width):
         msg = "Non-overlapping windows in FIP calculation. "
@@ -1060,8 +1065,8 @@ def relabel_posterior(res, replace=False, iterations=1, until_detected=True,
 
     # make a copy of the posterior samples
     new_posterior = deepcopy(res.posteriors)
-    fields = ('e', 'w', 'φ',
-              'i', 'i_deg', 'W', 'W_deg', 'Ω', 'Ω_deg')
+    fields = ('e', 'w', 'φ', 'w_deg', 'φ_deg', 'Tp',
+              'i', 'i_deg', 'W', 'W_deg')  # aliases (ω, Ω, ...) share memory with these
     # the maximum likelihood sample will serve as reference
     p = res.maximum_likelihood_sample(printit=False)
 
@@ -1152,7 +1157,7 @@ def reorder_P5_ast(res, replace=False, until_detected=True,
     # make a copy of the posterior samples
     new_posterior = deepcopy(res.posteriors)
     fields = ('e', 'w', 'φ',
-              'i', 'i_deg', 'W', 'W_deg', 'Ω', 'Ω_deg', 'cosi', 'A','B','F','G')
+              'w_deg', 'φ_deg', 'i', 'i_deg', 'W', 'W_deg', 'cosi', 'A', 'B', 'F', 'G')
     # the maximum likelihood sample will serve as reference
     p = res.maximum_likelihood_sample(printit=False)
 

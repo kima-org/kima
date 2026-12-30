@@ -1003,7 +1003,7 @@ def get_planet_teq(Tstar: float = 5777, Rstar: float = 1, a: float = 1,
         Teq (float): Planet equiolibrium temperature [K]
     """
     a = a * AU.to('km')
-    Rstar = 1 * R_sun.to('km')
+    Rstar = Rstar * R_sun.to('km')
     Teq = Tstar * (f * (1 - A))**(1 / 4) * (Rstar / (2 * a))**(1 / 2)
     return Teq
 

@@ -103,11 +103,14 @@ def _read_priors(res, setup=None):
 
     prior_dists = []
     for p in priors:
-        p = p.replace(';', ',').replace('[', '').replace(']', '')
+        p = p.replace(';', ',')
+        if 'GaussianMixture' not in p:  # its arguments are lists
+            p = p.replace('[', '').replace(']', '')
         p = p.replace('inf', 'np.inf')
         if 'UniformAngle' in p:
             p = 'UniformAngle()'
-        prior_dists.append(eval('distributions.' + p))
+        # the names of all distributions are needed for nested ones (SpikeAndSlab)
+        prior_dists.append(eval(p, {'np': np, **vars(distributions)}))
 
     priors = {n: v for n, v in zip(prior_names, prior_dists)}
     # priors = {
@@ -635,6 +638,8 @@ class KimaResults:
             self.data.e = np.copy(data.sig)
             self.data.obs = np.copy(data.obsi)
             self.data.N = data.N
+            if self.model is MODELS.RVmodel:
+                self.trend_epoch = data.trend_epoch
 
         # arbitrary units?
         if self.model is MODELS.RVGAIAmodel:
@@ -779,7 +784,7 @@ class KimaResults:
 
         #### Probably no need to specify what the jitter datatype is so okay
         # read jitters
-        if self.multi and self.model in (MODELS.RVmodel, MODELS.RVHGPMmodel):
+        if self.multi and self.model in (MODELS.RVmodel, MODELS.RVHGPMmodel, MODELS.ApodizedRVmodel):
             self.n_jitters = 1  # stellar jitter
         else:
             self.n_jitters = 0
@@ -903,14 +908,15 @@ class KimaResults:
             self._read_pm()
 
         if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
-            self.cfwhm = self.posterior_sample[:, self._current_column]
-            self.indices['cfwhm'] = self._current_column
-            self._current_column += 1
-
+            # the order is (crhk,) cfwhm, vsys
             if self.model is MODELS.RVFWHMRHKmodel:
                 self.crhk = self.posterior_sample[:, self._current_column]
                 self.indices['crhk'] = self._current_column
                 self._current_column += 1
+
+            self.cfwhm = self.posterior_sample[:, self._current_column]
+            self.indices['cfwhm'] = self._current_column
+            self._current_column += 1
 
 
         if self.model is MODELS.SPLEAFmodel:
@@ -1067,6 +1073,10 @@ class KimaResults:
         if self.indicator_correlations:
             activity_indicators = setup['data']['indicators'].split(',')
             activity_indicators = list(filter(None, activity_indicators))
+            # names are not available if the data were loaded from arrays
+            n = self._extra_data.shape[0]
+            if len(activity_indicators) != n:
+                activity_indicators = [f'indicator{i + 1}' for i in range(n)]
             self.activity_indicators = activity_indicators
             n_act_ind = len(self.activity_indicators)
             istart = self._current_column
@@ -1393,7 +1403,7 @@ class KimaResults:
     def _make_named_arrays(self):
         self.posteriors.jitter = self.posteriors.jitter.view(named_array)
         columns = []
-        if self.model is MODELS.RVmodel and self.multi:
+        if self.model in (MODELS.RVmodel, MODELS.RVHGPMmodel, MODELS.ApodizedRVmodel) and self.multi:
             columns.append('stellar')
     
         if self.multi:
@@ -1431,6 +1441,9 @@ class KimaResults:
         """A list of priors which can be indexed using self.indices"""
         priors = np.full(self.posterior_sample.shape[1], None)
 
+        # some models count the known objects and transiting planets from 0
+        index_from = 0 if {'KO_P0', 'TR_P0'} & set(self._parameters) else self.index_from
+
         for i, par in enumerate(self._parameters):
             if par in ('ndim', 'maxNp', 'staleness'):
                 continue
@@ -1439,8 +1452,17 @@ class KimaResults:
                 priors[i] = self.priors["stellar_jitter_prior"]
                 continue
 
+            if par == 'jitter_slope':
+                priors[i] = self.priors["jitter_slope_prior"]
+                continue
+
             if 'jitter' in par or par == 'extra_sigma':
-                if par == 'jitter_GAIA':
+                if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
+                    # blocks of n_instruments jitters for RV, FWHM (and R'HK)
+                    block = (int(par.replace('jitter', '')) - 1) // self.n_instruments
+                    name = ("Jprior", "Jfwhm_prior", "Jrhk_prior")[block]
+                    priors[i] = self.priors[name]
+                elif par == 'jitter_GAIA':
                     priors[i] = self.priors["J_GAIA_prior"]
                 elif par == 'jitter_RV':
                     priors[i] = self.priors["J_RV_prior"]
@@ -1472,14 +1494,14 @@ class KimaResults:
 
             if 'KO' in par:
                 index = par[-1]
-                prior_name = par.replace(index, f'prior_{int(index) - self.index_from}')
+                prior_name = par.replace(index, f'prior_{int(index) - index_from}')
                 prior_name = prior_name.replace('ecc', 'e')
                 priors[i] = self.priors[prior_name]
                 continue
         
             if 'TR' in par:
                 index = par[-1]
-                prior_name = par.replace(index, f'prior_{int(index) - self.index_from}')
+                prior_name = par.replace(index, f'prior_{int(index) - index_from}')
                 prior_name = prior_name.replace('ecc', 'e')
                 priors[i] = self.priors[prior_name]
                 continue
@@ -2278,11 +2300,11 @@ class KimaResults:
                 self.posteriors.w_deg = self.posteriors.ω_deg = np.rad2deg(w)
                 self._priors.w = self.priors['wprior']
 
-                # times of periastron
+                # times of periastron: the model uses M = 2π (t - M0_epoch) / P + φ
                 if self.model is MODELS.ETVmodel:
-                    self.posteriors.Tp = (self.posteriors.P * self.posteriors.φ) / (2 * np.pi) + self.posteriors.ref_time
+                    self.posteriors.Tp = self.posteriors.ref_time - (self.posteriors.P * self.posteriors.φ) / (2 * np.pi)
                 else:
-                    self.posteriors.Tp = (self.posteriors.P * self.posteriors.φ) / (2 * np.pi) + self.M0_epoch
+                    self.posteriors.Tp = self.M0_epoch - (self.posteriors.P * self.posteriors.φ) / (2 * np.pi)
 
                 
                 if self.model is MODELS.RVHGPMmodel:
@@ -2987,6 +3009,17 @@ class KimaResults:
         ttGP.sort()  # in-place
         return ttGP
 
+    def _apodization(self, pars, j, t):
+        """ Apodization window of Keplerian `j`, for the ApodizedRVmodel """
+        from .. import kmath
+        tau, t0, s = pars[j + 5 * self.max_components::self.max_components][:3]
+        window = str(self.kmodel.apodization)
+        if 'boxcar' in window:
+            return np.array(kmath.boxcar(t, t0, tau))
+        if 'plateau' in window:
+            return np.array(kmath.plateau(t, t0, tau, s))
+        return np.array(kmath.gaussian(t, t0, tau))
+
     def eval_model(self, sample, t=None, include_planets=True, 
                    include_known_object=True, include_transiting_planet=True,
                    include_indicator_correlations=True,
@@ -3058,7 +3091,8 @@ class KimaResults:
 
         ONE_D_MODELS = [
             MODELS.RVmodel, MODELS.GPmodel, MODELS.GAIAmodel,
-            MODELS.RVHGPMmodel, MODELS.RVGAIAmodel, MODELS.ETVmodel
+            MODELS.RVHGPMmodel, MODELS.RVGAIAmodel, MODELS.ETVmodel,
+            MODELS.OutlierRVmodel, MODELS.ApodizedRVmodel
         ]
 
         if self.model is MODELS.RVFWHMmodel:
@@ -3084,7 +3118,7 @@ class KimaResults:
                 ephem1 = sample[self.indices['ephem1']]
                 ephem2 = sample[self.indices['ephem2']]
                 ephem3 = sample[self.indices['ephem3']]
-                v += sample[self.indices['ref_time']] + t + ephem2*(t**2)/ephem1/2 + ephem3*(t**3)/ephem2/6
+                v += sample[self.indices['ref_time']] + t + ephem2*(t**2)/ephem1/2 + ephem3*(t**3)/ephem1/6
             elif self.ephemeris >=2:  
                 ephem1 = sample[self.indices['ephem1']]
                 ephem2 = sample[self.indices['ephem2']]
@@ -3240,7 +3274,10 @@ class KimaResults:
                 elif self.model is MODELS.ETVmodel:
                     v += keplerian_etv(t/ephem1, P, K, ecc, w, phi, ephem1)/(24*3600)
                 else:
-                    v += keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                    vj = keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                    if self.model is MODELS.ApodizedRVmodel:
+                        vj = vj * self._apodization(pars, j, t)
+                    v += vj
 
         ni = self.n_instruments
 
@@ -3302,6 +3339,8 @@ class KimaResults:
         # add the trend, if present
         if include_trend:
             if self.trend:
+                # only the RVmodel uses data.trend_epoch
+                t_trend = getattr(self, 'trend_epoch', self.data.tmiddle)
                 trend_par = sample[self.indices['trend']]
                 # polyval wants coefficients in reverse order, and vsys was already
                 # added so the last coefficient is 0
@@ -3309,7 +3348,7 @@ class KimaResults:
                 if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
                     v[0, :] += np.polyval(trend_par, t - self.data.tmiddle)
                 else:
-                    v += np.polyval(trend_par, t - self.data.tmiddle)
+                    v += np.polyval(trend_par, t - t_trend)
             
             if self.model in (MODELS.RVFWHMmodel, ) and self.trend_fwhm:
                 trend_par = sample[self.indices['trend_fwhm']]
@@ -3322,7 +3361,11 @@ class KimaResults:
             interp_u = np.zeros_like(t)
             for i, (c, ai) in enumerate(zip(betas, self.activity_indicators)):
                 if ai != '':
-                    interp_u += c * np.interp(t, self.data.t, self._extra_data[i])
+                    u = self._extra_data[i]
+                    # these models use mean-subtracted indicators
+                    if self.model in (MODELS.RVmodel, MODELS.ApodizedRVmodel, MODELS.RVHGPMmodel):
+                        u = u - np.nanmean(u)
+                    interp_u += c * np.interp(t, self.data.t, u)
             v += interp_u
 
         return v
@@ -3563,7 +3606,10 @@ class KimaResults:
             elif self.model is MODELS.ETVmodel:
                 v += keplerian_etv(t/ephem1, P, K, ecc, w, phi, ephem1)/(24*3600)
             else:
-                v += keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                vj = keplerian(t, P, K, ecc, w, phi, self.M0_epoch)
+                if self.model is MODELS.ApodizedRVmodel:
+                    vj = vj * self._apodization(pars, j, t)
+                v += vj
 
         return v
 
@@ -3729,7 +3775,7 @@ class KimaResults:
             if return_std:
                 return (
                     np.vstack([out1[0], out2[0], out3[0]]),
-                    np.vstack([out1[1], out1[1], out3[1]])
+                    np.vstack([out1[1], out2[1], out3[1]])
                 )
             else:
                 return np.vstack([out1, out2, out3])
@@ -3780,7 +3826,8 @@ class KimaResults:
             else:
                 gp_indices = self.indices['GPpars']
             gp_pars = sample[gp_indices].copy()
-            gp_pars[-1] *= 0.5
+            if self.kernel in (GP.KernelType.spleaf_mep, GP.KernelType.spleaf_esp):
+                gp_pars[-1] *= 0.5
             # gp_pars = [1.0, 9.746, 17.95, 0.49]
             # print(gp_pars)
 
@@ -3847,6 +3894,8 @@ class KimaResults:
                 GPpars[-1] /= 2.0
             self.GP.kernel.pars = GPpars
 
+            if derivative:
+                return self.GP.derivative(r, t, return_std=return_std, return_cov=return_cov)
             return self.GP.predict(r, t, return_std=return_std, return_cov=return_cov)
 
     def full_model(self, sample, t=None, **kwargs):
@@ -4319,7 +4368,7 @@ class KimaResults:
                 if printit:
                     if sb2:
                         print(f'{inst} primary: {val:.3f} m/s')
-                        print(f'{inst} secondary: {val:.3f} m/s')
+                        print(f'{inst} secondary: {val2:.3f} m/s')
                     else:
                         print(f'{inst}: {val:.3f} m/s')
                 
@@ -4378,7 +4427,7 @@ class KimaResults:
                 if printit:
                     if sb2:
                         print(f'{inst} primary: {val:.3f} m/s')
-                        print(f'{inst} secondary: {val:.3f} m/s')
+                        print(f'{inst} secondary: {val2:.3f} m/s')
                     else:
                         print(f'{inst}: {val:.3f} m/s')
                 
@@ -4971,7 +5020,7 @@ class KimaResults:
         if self.model in (MODELS.RVFWHMmodel, MODELS.RVFWHMRHKmodel):
             self.plot_random_samples = self.plot6 = partial(display.plot_random_samples_multiseries, res=self)
         elif self.model in (MODELS.SPLEAFmodel,):
-            self.plot_random_samples = self.plot6 = partial(display.plot_random_samples_spleaf, res=self)
+            self.plot_random_samples = self.plot6 = partial(display.plot_random_samples, res=self)
         else:
             self.plot_random_samples = self.plot6 = partial(display.plot_random_samples, res=self)
         self.plot_random_samples.__doc__ = display.plot_random_samples.__doc__

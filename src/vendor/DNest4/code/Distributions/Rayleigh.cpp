@@ -69,7 +69,7 @@ double TruncatedRayleigh::log_pdf(double x) const
     if( (x < lower) || (x >= upper) )
         return -std::numeric_limits<double>::infinity();
     double r = x/scale;
-    return log(r) - 0.5 * r * r - logtp;
+    return log(r / scale) - 0.5 * r * r - logtp;
 }
 
 } // namespace DNest4
