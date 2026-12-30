@@ -2,14 +2,14 @@ from pathlib import Path
 import sys
 import numpy as np
 import kima
-from kima import RVdata, GAIAdata, GAIAmodel, RVGAIAmodel
+from kima import RVdata, GAIAdata, RVGAIAmodel
 from kima.pykima.utils import chdir
 from kima.distributions import Uniform, Gaussian, ModifiedLogUniform, Kumaraswamy, LogUniform, Fixed
 
 __all__ = ['RVGAIA']
 
 here = Path(__file__).parent # cwd
-	
+    
 def RVGAIA(run=False, load=False, **kwargs):
     """
     Create (and optionally run) an RV model for analysis of 51 Peg data.
@@ -37,7 +37,7 @@ def RVGAIA(run=False, load=False, **kwargs):
 
     model.conditional.eprior = Kumaraswamy(0.867, 3.03)
     model.conditional.Pprior = LogUniform(10.0, 4000.0)
-    model.conditional.aprior = ModifiedLogUniform(0.01, 2)
+    # model.conditional.Kprior = default
     model.conditional.cosiprior = Uniform(-1, 1)
 
     model.da_prior = Gaussian(4.2, 0.4)
@@ -53,7 +53,7 @@ def RVGAIA(run=False, load=False, **kwargs):
     model.set_known_object(1)
 
     model.KO_Pprior = [Gaussian(4280, 500)]
-    model.KO_aprior = [Gaussian(27.3, 4.0)]
+    model.KO_Kprior = [Gaussian(57e3, 1e3)]
     model.KO_eprior = [Gaussian(0.73, 0.04)]
     model.KO_wprior = [Gaussian(1.36, 0.05)]
     model.KO_Wprior = [Gaussian(2.38, 0.05)]
@@ -76,7 +76,7 @@ def RVGAIA(run=False, load=False, **kwargs):
     return model
 
 if __name__ == '__main__':
-	model, res = RVGAIA(run='run' in sys.argv, load=True, steps=5000,
+    model, res = RVGAIA(run='run' in sys.argv, load=True, steps=5000,
                         diagnostic='diagnostic' in sys.argv)
 
 

@@ -1126,27 +1126,22 @@ class KimaResults:
         self.indices['planets'] = slice(istart, iend)
         
 
-        if self.model in (MODELS.GAIAmodel,MODELS.RVGAIAmodel):
+        if self.model is MODELS.GAIAmodel:
             if self.thiele_innes:
-                for j, p in zip(range(self.n_dimensions), ('P', 'φ', 'e', 'A', 'B', 'F', 'G')):
-                    iend = istart + self.max_components
-                    self.indices[f'planets.{p}'] = slice(istart, iend)
-                    istart += self.max_components
+                par_names = ('P', 'φ', 'e', 'A', 'B', 'F', 'G')
             else:
-                for j, p in zip(range(self.n_dimensions), ('P', 'φ', 'e', 'a', 'w', 'cosi', 'W')):
-                    iend = istart + self.max_components
-                    self.indices[f'planets.{p}'] = slice(istart, iend)
-                    istart += self.max_components
+                par_names = ('P', 'φ', 'e', 'a', 'w', 'cosi', 'W')
+        elif self.model is MODELS.RVGAIAmodel:
+            par_names = ('P', 'φ', 'e', 'K', 'w', 'cosi', 'W')
         elif self.model is MODELS.RVHGPMmodel:
-            for j, p in zip(range(self.n_dimensions), ('P', 'K', 'φ', 'e', 'w', 'i', 'W')):
-                iend = istart + self.max_components
-                self.indices[f'planets.{p}'] = slice(istart, iend)
-                istart += self.max_components
+            par_names = ('P', 'K', 'φ', 'e', 'w', 'i', 'W')
         else:
-            for j, p in zip(range(self.n_dimensions), ('P', 'K', 'φ', 'e', 'w')):
-                iend = istart + self.max_components
-                self.indices[f'planets.{p}'] = slice(istart, iend)
-                istart += self.max_components
+            par_names = ('P', 'K', 'φ', 'e', 'w')
+
+        for j, p in zip(range(self.n_dimensions), par_names):
+            iend = istart + self.max_components
+            self.indices[f'planets.{p}'] = slice(istart, iend)
+            istart += self.max_components
 
     def _read_studentt(self):
         if self.studentt:
@@ -2171,14 +2166,16 @@ class KimaResults:
             self.posteriors.P = self.posterior_sample[:, s]
             self._priors.P = self.priors["Pprior"]
 
-                # RV semi-amplitudes
-                models_with_K = (
-                    MODELS.RVmodel, MODELS.GPmodel, MODELS.RVFWHMmodel,
-                    MODELS.RVHGPMmodel, MODELS.BINARIESmodel, MODELS.RVGAIAmodel
-                )
+            # RV semi-amplitudes
+            models_with_K = (
+                MODELS.RVmodel, MODELS.GPmodel, MODELS.RVFWHMmodel,
+                MODELS.RVHGPMmodel, MODELS.BINARIESmodel, MODELS.RVGAIAmodel
+            )
 
-                if self.model in models_with_K:
-                    marg('K', 'planets.K', 'Kprior')
+            if self.model in models_with_K:
+                s = self.indices["planets.K"]
+                self.posteriors.K = self.posterior_sample[:, s]
+                self._priors.K = self.priors["Kprior"]
 
             # eccentricities
             s = self.indices['planets.e']
@@ -2217,11 +2214,6 @@ class KimaResults:
                     
                     self.posteriors.a = Campbell_a(self.posteriors.A,self.posteriors.B,self.posteriors.F,self.posteriors.G)
                 else:
-                    #a0s 
-                    s = self.indices['planets.a']
-                    self.posteriors.a = self.posterior_sample[:, s]
-                    self._priors.a = self.priors['aprior']
-
                     # omegas
                     s = self.indices['planets.w']
                     w = self.posteriors.w = self.posteriors.ω = self.posterior_sample[:, s]
@@ -2240,11 +2232,22 @@ class KimaResults:
                     self.posteriors.W_deg = self.posteriors.Ω_deg = np.rad2deg(W)
                     self._priors.W = self.priors['Wprior']
 
-                if self.model is MODELS.RVGAIAmodel:
-                    _Kfroma0 = np.vectorize(Kfroma0)
-                    self.posteriors.K = _Kfroma0(self.posteriors.P, self.posteriors.a,
-                                                self.posteriors.e, self.posteriors.cosi,
-                                                self.posteriors.plx.reshape(-1, 1))
+
+                if self.model is MODELS.GAIAmodel:
+                    #a0s 
+                    s = self.indices['planets.a']
+                    self.posteriors.a = self.posterior_sample[:, s]
+                    self._priors.a = self.priors['aprior']
+                elif self.model is MODELS.RVGAIAmodel:
+                    # amplitudes
+                    s = self.indices['planets.K']
+                    self.posteriors.K = self.posterior_sample[:, s]
+                    self._priors.K = self.priors['Kprior']
+
+                    _a0fromK = np.vectorize(a0fromK)
+                    self.posteriors.K = _a0fromK(self.posteriors.P, self.posteriors.K,
+                                                 self.posteriors.e, self.posteriors.cosi,
+                                                 self.posteriors.plx.reshape(-1, 1))
 
             else:
                 # periods
@@ -3123,10 +3126,10 @@ class KimaResults:
                     if self.model is MODELS.RVGAIAmodel:
                         phi = pars[j + 1 * self.nKO]
                         ecc = pars[j + 2 * self.nKO]
-                        a = pars[j + 3 * self.nKO]
+                        K = pars[j + 3 * self.nKO]
                         w = pars[j + 4 * self.nKO]
                         cosi = pars[j + 5 * self.nKO]
-                        K = Kfroma0(P,a,ecc,cosi,plx)
+                        a = a0fromK(P, K, ecc, cosi, plx)
                     # t0 = (P * phi) / (2. * np.pi) + self.M0_epoch
                     elif self.model is MODELS.BINARIESmodel:
                         K = pars[j + 1 * self.nKO]
@@ -3218,10 +3221,10 @@ class KimaResults:
                 if self.model is MODELS.RVGAIAmodel:
                     phi = pars[j + 1 * self.max_components]
                     ecc = pars[j + 2 * self.max_components]
-                    a = pars[j + 3 * self.max_components]
+                    K = pars[j + 3 * self.max_components]
                     w = pars[j + 4 * self.max_components]
                     cosi = pars[j + 5 * self.max_components]
-                    K = Kfroma0(P,a,ecc,cosi,plx)
+                    K = a0fromK(P, K, ecc, cosi, plx)
                 else:
                     K = pars[j + 1 * self.max_components]
                     phi = pars[j + 2 * self.max_components]
@@ -3459,10 +3462,10 @@ class KimaResults:
                 elif self.model is MODELS.RVGAIAmodel:
                     phi = pars[j + 1 * self.nKO]
                     ecc = pars[j + 2 * self.nKO]
-                    a = pars[j + 3 * self.nKO]
+                    K = pars[j + 3 * self.nKO]
                     w = pars[j + 4 * self.nKO]
                     cosi = pars[j + 5 * self.nKO]
-                    K = Kfroma0(P,a,ecc,cosi,plx)
+                    K = a0fromK(P, K, ecc, cosi, plx)
                 else:
                     K = pars[j + 1 * self.nKO]
                     phi = pars[j + 2 * self.nKO]
@@ -3545,10 +3548,10 @@ class KimaResults:
                 phi = pars[j + 1 * self.max_components]
                 # t0 = (P * phi) / (2. * np.pi) + self.M0_epoch
                 ecc = pars[j + 2 * self.max_components]
-                a = pars[j + 3 * self.max_components]
+                K = pars[j + 3 * self.max_components]
                 w = pars[j + 4 * self.max_components]
                 cosi = pars[j + 5 * self.max_components]
-                K = Kfroma0(P,a,ecc,cosi,plx)
+                K = a0fromK(P, K, ecc, cosi, plx)
             else:
                 K = pars[j + 1 * self.max_components]
                 phi = pars[j + 2 * self.max_components]
