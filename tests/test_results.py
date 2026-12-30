@@ -1,6 +1,10 @@
+import pytest
 import os
 
-from common import cleanup_after_running, path_to_test_data, simulated1, simulated4
+from common import (
+    cleanup_after_running, path_to_test_data, simulated1, simulated4, 
+    rng, rv_data,
+)
 import numpy as np
 
 import kima
@@ -284,3 +288,12 @@ def test_out_of_order(cleanup_after_running):
         [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 3, 3]
     )
     fig = res.plot_random_samples()
+
+
+def test_time_of_periastron(cleanup_after_running, rng):
+    m = kima.RVmodel(True, 1, rv_data(rng))
+    kima.run(m)
+    res = kima.load_results(m)
+    P, phi, Tp = (getattr(res.posteriors, k)[:, 0] for k in ('P', 'φ', 'Tp'))
+    M = 2 * np.pi * (Tp - res.M0_epoch) / P + phi
+    np.testing.assert_allclose(M, 0.0, atol=1e-6)

@@ -16,6 +16,23 @@ def cleanup_after_running():
 def path_to_test_data():
     return lambda file: (Path(__file__).parent / file).as_posix()
 
+@pytest.fixture
+def rng():
+    return np.random.default_rng(42)
+
+
+def rv_data(rng, ni=1, n_ind=0, n=20, span=300):
+    T = [np.sort(rng.uniform(0, span, n)) for _ in range(ni)]
+    Y = [rng.normal(0, 5, n) for _ in T]
+    ind = [
+        [rng.normal(20, 3, n) if k % 2 == 0 else np.full(n, 1.0 + k) for _ in T]
+        for k in range(n_ind)
+    ]
+    if ni == 1:
+        return RVdata(T[0], Y[0], np.ones(n), [i[0] for i in ind])
+    return RVdata(T, Y, [np.ones(n)] * ni, ind, instruments=[f'i{i}' for i in range(ni)])
+
+
 
 @pytest.fixture
 def simulated1(path_to_test_data):
