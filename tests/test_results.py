@@ -341,3 +341,11 @@ def test_load_and_eval_ApodizedRVmodel_multi(cleanup_after_running, rng):
     logL = res.sample_info[:, 1]
     ref = np.apply_along_axis(res.log_likelihood, 1, res.sample)
     np.testing.assert_allclose(logL, ref, atol=1e-1, rtol=1e-4)
+
+def test_OutlierRVmodel_directory_and_eval_model(cleanup_after_running, rng):
+    d = rv_data(rng)
+    m = kima.OutlierRVmodel(True, 1, d)
+    kima.run(m)
+    res = kima.load_results(m)
+    v = res.eval_model(res.posterior_sample[0])
+    assert v.shape == (d.N,)
