@@ -2171,18 +2171,14 @@ class KimaResults:
             self.posteriors.P = self.posterior_sample[:, s]
             self._priors.P = self.priors["Pprior"]
 
-            # RV semi-amplitudes
-            models_with_K = (
-                MODELS.RVmodel,
-                MODELS.GPmodel,
-                MODELS.RVHGPMmodel,
-                MODELS.BINARIESmodel,
-            )
-            if self.model in models_with_K:
-                # amplitudes
-                s = self.indices['planets.K']
-                self.posteriors.K = self.posterior_sample[:, s]
-                self._priors.K = self.priors['Kprior']
+                # RV semi-amplitudes
+                models_with_K = (
+                    MODELS.RVmodel, MODELS.GPmodel, MODELS.RVFWHMmodel,
+                    MODELS.RVHGPMmodel, MODELS.BINARIESmodel, MODELS.RVGAIAmodel
+                )
+
+                if self.model in models_with_K:
+                    marg('K', 'planets.K', 'Kprior')
 
             # eccentricities
             s = self.indices['planets.e']
