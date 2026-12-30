@@ -1,7 +1,10 @@
 import numpy as np
 import pytest
+
 from kumaraswamy import kumaraswamy
 from numpy.testing import assert_allclose, assert_equal
+from scipy.integrate import quad
+
 from scipy.stats import (
     cauchy,
     expon,
@@ -26,12 +29,14 @@ from kima.distributions import (
     Gaussian,
     HalfGaussian,
     InverseGamma,
+    InverseMoment,
     Kumaraswamy,
     Laplace,
     LogUniform,
     ModifiedLogUniform,
     Pareto,
     Rayleigh,
+    TruncatedRayleigh,
     Triangular,
     TruncatedGaussian,
     Uniform,
@@ -279,4 +284,8 @@ def test_mixture():
                     0.1 * expon(scale=scale).cdf(x) / C1exp + 0.9 * rayleigh(scale=sigma).cdf(x) / C1ray)
 
 
+@pytest.mark.parametrize('dist', [TruncatedRayleigh(0.2, 0, 1), InverseMoment(1, 10)])
+def test_logpdf_is_normalized(dist):
+    integral, _ = quad(lambda x: np.exp(dist.logpdf(x)), 1e-6, dist.ppf(1.0) * 0.999999)
+    assert integral == pytest.approx(1.0, abs=1e-4)
 
