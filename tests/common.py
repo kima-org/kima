@@ -5,6 +5,11 @@ from kima import RVdata, keplerian
 
 import pytest
 
+
+def gaussian(r, var):
+    return np.sum(-0.5 * np.log(2 * np.pi * var) - 0.5 * r**2 / var)
+
+
 @pytest.fixture
 def cleanup_after_running():
     from kima.pykima.cli import cli_clean

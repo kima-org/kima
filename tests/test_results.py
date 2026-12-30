@@ -2,7 +2,7 @@ import pytest
 import os
 
 from common import (
-    cleanup_after_running, path_to_test_data, simulated1, simulated4, 
+    cleanup_after_running, gaussian, path_to_test_data, simulated1, simulated4, 
     rng, rv_data,
 )
 import numpy as np
@@ -297,3 +297,15 @@ def test_time_of_periastron(cleanup_after_running, rng):
     P, phi, Tp = (getattr(res.posteriors, k)[:, 0] for k in ('P', 'φ', 'Tp'))
     M = 2 * np.pi * (Tp - res.M0_epoch) / P + phi
     np.testing.assert_allclose(M, 0.0, atol=1e-6)
+
+def test_eval_model_trend_epoch(cleanup_after_running, rng):
+    d = rv_data(rng)
+    d.trend_epoch = 0.0
+    m = kima.RVmodel(True, 0, d)
+    m.trend = True
+    m.degree = 1
+    kima.run(m)
+    res = kima.load_results(m)
+    logL = res.sample_info[:, 1]
+    ref = np.apply_along_axis(res.log_likelihood, 1, res.sample)
+    np.testing.assert_allclose(logL, ref, atol=1e-1, rtol=1e-4)
