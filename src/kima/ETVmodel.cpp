@@ -238,12 +238,6 @@ double ETVmodel::perturb(RNG& rng)
     }
     else
     {
-        //subtract ephemeris
-        for(size_t i=0; i<mu.size(); i++)
-        {
-            mu[i] += -M0_epoch - ephem1*data.epochs[i]- 0.5*ephem2*ephem1*pow(data.epochs[i],2.0) - ephem3*pow(ephem1,2.0)*pow(data.epochs[i],3.0)/6.0;
-        }
-        
         // propose new ephemeris
         if (ephemeris >= 1) ephem1_prior->perturb(ephem1, rng);
         if (ephemeris >= 2) ephem2_prior->perturb(ephem2, rng);
@@ -251,11 +245,10 @@ double ETVmodel::perturb(RNG& rng)
 
         ref_time_prior->perturb(M0_epoch, rng);
 
-        //add ephemeris back in
-        for(size_t i=0; i<mu.size(); i++)
-        {
-            mu[i] += M0_epoch + ephem1*data.epochs[i]+ 0.5*ephem2*ephem1*pow(data.epochs[i],2.0) + ephem3*pow(ephem1,2.0)*pow(data.epochs[i],3.0)/6.0;
-        }
+        // the signals of the planets and known objects also depend on ephem1,
+        // so everything has to be recalculated
+        staleness = 11; // forces update=false in calculate_mu()
+        calculate_mu();
     }
 
 
@@ -529,9 +522,9 @@ NB_MODULE(ETVmodel, m) {
         .def_rw("directory", &ETVmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &ETVmodel_publicist::fix,
+        .def_ro("fix", &ETVmodel_publicist::fix,
                 "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &ETVmodel_publicist::npmax,
+        .def_ro("npmax", &ETVmodel_publicist::npmax,
                 "maximum number of Keplerians")
         .def_ro("data", &ETVmodel_publicist::data,
                 "the data")

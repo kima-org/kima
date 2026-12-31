@@ -72,12 +72,13 @@ void BINARIESmodel::setPriors()  // BUG: should be done by only one thread!
 
     if (known_object) { // KO mode!
         // if (n_known_object == 0) cout << "Warning: `known_object` is true, but `n_known_object` is set to 0";
-        if (!KO_cosiprior[0]){
-            if (eclipsing) {
-                KO_cosiprior[0] = make_prior<Fixed>(0);
-            }
-            else{
-                KO_cosiprior[0] = make_prior<Uniform>(0.0,1.0);
+        KO_cosiprior.resize(n_known_object);
+        for (int i = 0; i < n_known_object; i++) {
+            if (!KO_cosiprior[i]) {
+                if (eclipsing && i == 0)
+                    KO_cosiprior[i] = make_prior<Fixed>(0);
+                else
+                    KO_cosiprior[i] = make_prior<Uniform>(0.0, 1.0);
             }
         }
         for (int i = 0; i < n_known_object; i++){
@@ -802,9 +803,11 @@ double BINARIESmodel::log_likelihood() const
                 }
             }
             else
+            {
                 var = sig[i]*sig[i] + extra_sigma*extra_sigma;
                 if (double_lined)
                     var_2 = sig_2[i]*sig_2[i] + extra_sigma_2*extra_sigma_2;
+            }
 
             logL += c_nu - 0.5*log(var) - 0.5*(nu + 1.)*log(1. + pow(y[i] - mu[i], 2)/var/nu);
             if (double_lined)
@@ -831,9 +834,11 @@ double BINARIESmodel::log_likelihood() const
                 }
             }
             else
+            {
                 var = sig[i]*sig[i] + extra_sigma*extra_sigma;
                 if (double_lined)
                     var_2 = sig_2[i]*sig_2[i] + extra_sigma_2*extra_sigma_2;
+            }
 
             logL += - halflog2pi - 0.5*log(var) - 0.5*(pow(y[i] - mu[i], 2)/var);
 //             cout << logL <<endl;
@@ -936,7 +941,8 @@ void BINARIESmodel::print(std::ostream& out) const
         // for (auto phi: KO_phi) out << phi << "\t";
         for (size_t i = 0; i < KO_phi.size(); ++i)
         {
-            out << (i == 0 ? bin_phi : KO_phi[i]) << "\t";
+            // always the mean anomaly at the epoch, also if the mean longitude was sampled
+            out << (use_binary_longitude ? KO_phi[i] - KO_w[i] : KO_phi[i]) << "\t";
         }
         for (auto e: KO_e) out << e << "\t";
         for (auto w: KO_w) out << w << "\t";
@@ -1184,9 +1190,9 @@ NB_MODULE(BINARIESmodel, m) {
         .def_rw("directory", &BINARIESmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &BINARIESmodel_publicist::fix,
+        .def_ro("fix", &BINARIESmodel_publicist::fix,
                 "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &BINARIESmodel_publicist::npmax,
+        .def_ro("npmax", &BINARIESmodel_publicist::npmax,
                 "maximum number of Keplerians")
         .def_ro("data", &BINARIESmodel_publicist::data,
                 "the data")

@@ -497,11 +497,7 @@ void RVHGPMmodel::solve_label_switching(RNG& rng)
     if (K == 2 && rng.rand() <= 1.0 / K)
     {
         // cout << "swapping!" << endl;
-        std::swap(components[0][0], components[1][0]);
-        std::swap(components[0][1], components[1][1]);
-        std::swap(components[0][2], components[1][2]);
-        std::swap(components[0][3], components[1][3]);
-        std::swap(components[0][4], components[1][4]);
+        std::swap(components[0], components[1]);
         planets.set_components(components);
     }
 }
@@ -1298,8 +1294,8 @@ NB_MODULE(RVHGPMmodel, m) {
         .def_rw("directory", &RVHGPMmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &RVHGPMmodel_publicist::fix, "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &RVHGPMmodel_publicist::npmax, "maximum number of Keplerians")
+        .def_ro("fix", &RVHGPMmodel_publicist::fix, "whether the number of Keplerians is fixed")
+        .def_ro("npmax", &RVHGPMmodel_publicist::npmax, "maximum number of Keplerians")
         .def_ro("data", &RVHGPMmodel_publicist::data, "the RV data")
         .def_ro("pm_data", &RVHGPMmodel_publicist::pm_data, "the H-G proper motion data")
 

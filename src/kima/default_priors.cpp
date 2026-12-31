@@ -10,7 +10,7 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
         // between-instrument offsets
         {"offsets_prior", make_prior<DNest4::Uniform>( -data.get_RV_span(), data.get_RV_span() )},
         // jitter, per instrument
-        {"Jprior", make_prior<DNest4::ModifiedLogUniform>(data.get_sig_mean(), data.get_max_RV_span())},
+        {"Jprior", make_prior<DNest4::ModifiedLogUniform>(min(data.get_sig_mean(), 0.5 * data.get_max_RV_span()), data.get_max_RV_span())},
         // stellar jitter
         {"stellar_jitter_prior", make_prior<DNest4::Fixed>(0.0)},
         // coefficients of the trend
@@ -29,7 +29,7 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
         {"wprior", make_prior<DNest4::UniformAngle>()},
         // 
         // for apodized Keplerians
-        {"tauprior", make_prior<DNest4::LogUniform>(10.0, 4 * data.get_timespan())},
+        {"tauprior", make_prior<DNest4::LogUniform>(10.0, max(11.0, 4 * data.get_timespan()))},
         {"t0prior", make_prior<DNest4::Uniform>(data.get_t_middle() - data.get_timespan(), data.get_t_middle() + data.get_timespan())},
         {"sprior", make_prior<DNest4::Fixed>(1.0)},
         // for astrometry models
@@ -43,7 +43,7 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
             {"eta1_prior", make_prior<DNest4::LogUniform>( 0.1, data.get_max_RV_span() )},
             // another possibility?
             // {"eta1_prior", make_prior<DNest4::HalfGaussian>( data.get_max_RV_span() )},
-            {"eta2_prior", make_prior<DNest4::LogUniform>(1, data.get_timespan())},
+            {"eta2_prior", make_prior<DNest4::LogUniform>(1, max(1.1, data.get_timespan()))},
             {"eta3_prior", make_prior<DNest4::Uniform>(10, 40)},
             {"eta4_prior", make_prior<DNest4::Uniform>(0.2, 5.0)},
         });
@@ -69,7 +69,7 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
             // GP hyperparameters
             // {"eta1_fwhm_prior", make_prior<DNest4::LogUniform>( 0.1, data.get_actind_span(0) )},
             {"eta1_fwhm_prior", make_prior<DNest4::HalfGaussian>( data.get_actind_span(0) )}, // another possibility?
-            {"eta2_fwhm_prior", make_prior<DNest4::LogUniform>(1, data.get_timespan())},
+            {"eta2_fwhm_prior", make_prior<DNest4::LogUniform>(1, max(1.1, data.get_timespan()))},
             {"eta3_fwhm_prior", make_prior<DNest4::Uniform>(10, 40)},
             {"eta4_fwhm_prior", make_prior<DNest4::Uniform>(0.2, 5.0)},
         });
@@ -89,7 +89,7 @@ DefaultPriors::DefaultPriors(const RVdata &data, bool gp) : data(data)
             // GP hyperparameters
             // {"eta1_rhk_prior", make_prior<DNest4::LogUniform>( 0.1, data.get_actind_span(2) )},
             {"eta1_rhk_prior", make_prior<DNest4::HalfGaussian>( data.get_actind_span(2) )}, // another possibility?
-            {"eta2_rhk_prior", make_prior<DNest4::LogUniform>(1, data.get_timespan())},
+            {"eta2_rhk_prior", make_prior<DNest4::LogUniform>(1, max(1.1, data.get_timespan()))},
             {"eta3_rhk_prior", make_prior<DNest4::Uniform>(10, 40)},
             {"eta4_rhk_prior", make_prior<DNest4::Uniform>(0.2, 5.0)},
         });

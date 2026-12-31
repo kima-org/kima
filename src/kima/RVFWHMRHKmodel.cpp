@@ -1535,9 +1535,9 @@ NB_MODULE(RVFWHMRHKmodel, m) {
         .def_rw("directory", &RVFWHMRHKmodel::directory,
                 "directory where the model ran")
         // 
-        .def_rw("fix", &RVFWHMRHKmodel_publicist::fix,
+        .def_ro("fix", &RVFWHMRHKmodel_publicist::fix,
                 "whether the number of Keplerians is fixed")
-        .def_rw("npmax", &RVFWHMRHKmodel_publicist::npmax,
+        .def_ro("npmax", &RVFWHMRHKmodel_publicist::npmax,
                 "maximum number of Keplerians")
         .def_ro("data", &RVFWHMRHKmodel_publicist::data,
                 "the data")
